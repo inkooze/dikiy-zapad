@@ -8,6 +8,7 @@ interface NeighborBarProps {
   visitingUid: string | null;
   onVisit: (uid: string) => void;
   onInvite: () => void;
+  onOpenCharacterCreator?: () => void;
 }
 
 export const NeighborBar: React.FC<NeighborBarProps> = ({
@@ -16,6 +17,7 @@ export const NeighborBar: React.FC<NeighborBarProps> = ({
   visitingUid,
   onVisit,
   onInvite,
+  onOpenCharacterCreator,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [search, setSearch] = useState('');
@@ -42,7 +44,14 @@ export const NeighborBar: React.FC<NeighborBarProps> = ({
         >
           <img src="/assets/ui/sq/weather_icon.png" alt="Погода" />
         </div>
-        <span className="sq-rancher-rail-name">{ranch.rancherName}</span>
+        <span
+          className="sq-rancher-rail-name"
+          onClick={onOpenCharacterCreator}
+          title="Настроить своего персонажа"
+          style={{ cursor: onOpenCharacterCreator ? 'pointer' : 'default' }}
+        >
+          {ranch.rancherName}
+        </span>
         <div className="sq-rail-search-wrap">
           <input
             type="text"

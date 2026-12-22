@@ -1,16 +1,18 @@
 import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import {
   ANIMAL_BY_ID,
-  AVATAR_OUTFITS,
   BUILDING_BY_ID,
   BUILDING_SKINS,
   CROP_BY_ID,
   DECORATION_BY_ID,
+  EXPANSIONS,
   OBSTACLE_INFO,
   PREDATOR_BY_ID,
   TREE_BY_ID,
   formatDuration,
 } from '../game/catalog';
+import { BANDIT_BOSS_AVATAR, BANDIT_SCOUT_AVATAR, createDefaultAvatar } from '../game/avatarCatalog';
+import { drawAvatar } from './avatarRenderer';
 import {
   getBuildingIncomeReady,
   getPlotStatus,
@@ -63,6 +65,7 @@ interface IsoCanvasProps {
   onTileClick: (tx: number, ty: number) => void;
   onCollectLoot: (dropId: string) => void;
   onCancelPlacement: () => void;
+  onOpenExpand?: () => void;
 }
 
 interface Particle {
@@ -138,6 +141,7 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
       onTileClick,
       onCollectLoot,
       onCancelPlacement,
+      onOpenExpand,
     },
     ref
   ) => {
@@ -172,12 +176,12 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
     const propsRef = useRef({
       ranch, viewEntities, viewMapSize, viewSeason, isVisiting,
       toolMode, placement, actionQueue, activeProgress, lootDrops, floatingTexts,
-      onEntityClick, onEntityHold, onTileClick, onCollectLoot,
+      onEntityClick, onEntityHold, onTileClick, onCollectLoot, onOpenExpand,
     });
     propsRef.current = {
       ranch, viewEntities, viewMapSize, viewSeason, isVisiting,
       toolMode, placement, actionQueue, activeProgress, lootDrops, floatingTexts,
-      onEntityClick, onEntityHold, onTileClick, onCollectLoot,
+      onEntityClick, onEntityHold, onTileClick, onCollectLoot, onOpenExpand,
     };
 
     const hoverCacheRef = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
@@ -393,7 +397,20 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
 
       const tx = Math.floor(ix);
       const ty = Math.floor(iy);
-      const { placement, viewMapSize } = propsRef.current;
+      const { placement, viewMapSize, ranch, isVisiting } = propsRef.current;
+
+      // Clickable Frontier Expansion Signposts outside SE / SW borders on Main Ranch!
+      if (!placement && !isVisiting && (ranch.activeLocation ?? 'main') === 'main') {
+        const nextExp = EXPANSIONS.find((ex) => ex.tier === ranch.unlockedTier + 1);
+        if (nextExp) {
+          const sePost = isoToWorld(viewMapSize + 0.9, Math.floor(viewMapSize / 2));
+          const swPost = isoToWorld(Math.floor(viewMapSize / 2), viewMapSize + 0.9);
+          if (Math.hypot(sePost.x - wx, sePost.y - 16 - wy) < 48 || Math.hypot(swPost.x - wx, swPost.y - 16 - wy) < 48) {
+            propsRef.current.onOpenExpand?.();
+            return;
+          }
+        }
+      }
 
       if (placement) {
         if (tx >= 0 && ty >= 0 && tx < viewMapSize && ty < viewMapSize) {
@@ -458,8 +475,17 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           avatarRef.current.ty = Math.max(0.5, Math.min(viewMapSize - 0.5, head.ty));
         }
 
-        // 1. REAL Seamless Social Quantum Meadow Grass Texture (or crisp winter snow)
-        if (viewSeason === 'winter') {
+        const activeLoc = state.activeLocation ?? 'main';
+        const isCellar = !isVisiting && activeLoc === 'cellar';
+        const isForest = !isVisiting && activeLoc === 'forest';
+        const isButterflies = !isVisiting && activeLoc === 'butterflies';
+        const isSuburb = !isVisiting && activeLoc === 'suburb';
+
+        // 1. REAL Seamless Social Quantum Meadow Grass Texture (or dark stone cavern / crisp winter snow)
+        if (isCellar) {
+          ctx.fillStyle = '#1c1714';
+          ctx.fillRect(0, 0, cw, ch);
+        } else if (viewSeason === 'winter') {
           ctx.fillStyle = '#e7f2f9';
           ctx.fillRect(0, 0, cw, ch);
         } else {
@@ -477,8 +503,8 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
         ctx.scale(cam.zoom, cam.zoom);
         ctx.translate(-cam.x, -cam.y);
 
-        // Paint outer world with tiled grass so panning feels continuous!
-        if (viewSeason === 'summer' && grassPatternRef.current) {
+        // Paint outer world with tiled grass so panning feels continuous (skip in underground cellar!)
+        if (!isCellar && viewSeason === 'summer' && grassPatternRef.current) {
           ctx.save();
           ctx.globalAlpha = 0.85;
           ctx.fillStyle = grassPatternRef.current;
@@ -498,10 +524,26 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
         ctx.lineTo(cBot.x, cBot.y - TILE_H / 2);
         ctx.lineTo(cLeft.x, cLeft.y - TILE_H / 2);
         ctx.closePath();
-        if (viewSeason === 'winter') {
+        if (isCellar) {
+          ctx.fillStyle = '#3b332d';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 195, 105, 0.42)';
+        } else if (viewSeason === 'winter') {
           ctx.fillStyle = '#f3f9fd';
           ctx.fill();
           ctx.strokeStyle = 'rgba(130, 175, 205, 0.55)';
+        } else if (isForest) {
+          ctx.fillStyle = '#488227';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(180, 225, 145, 0.35)';
+        } else if (isButterflies) {
+          ctx.fillStyle = '#7ed12c';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 248, 170, 0.55)';
+        } else if (isSuburb) {
+          ctx.fillStyle = '#6fb83b';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(235, 228, 185, 0.5)';
         } else {
           ctx.fillStyle = grassPatternRef.current ?? '#6abc1c';
           ctx.fill();
@@ -510,15 +552,58 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
         ctx.lineWidth = 2;
         ctx.stroke();
 
+        // Cellar stone border & warm torch glows!
+        if (isCellar) {
+          for (const tp of [isoToWorld(0, 0), isoToWorld(viewMapSize - 1, 0), isoToWorld(0, viewMapSize - 1), isoToWorld(viewMapSize - 1, viewMapSize - 1)]) {
+            const g = ctx.createRadialGradient(tp.x, tp.y - 12, 4, tp.x, tp.y - 12, 95);
+            g.addColorStop(0, 'rgba(255, 195, 85, 0.55)');
+            g.addColorStop(1, 'rgba(255, 140, 35, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(tp.x, tp.y - 12, 95, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
         // Corner wooden frontier survey posts
         for (const pt of [cTop, cRight, cBot, cLeft]) {
-          ctx.fillStyle = '#6d411c';
+          ctx.fillStyle = isCellar ? '#5a5049' : '#6d411c';
           ctx.strokeStyle = '#2a1608';
           ctx.lineWidth = 1.4;
           ctx.fillRect(pt.x - 4, pt.y - TILE_H / 2 - 18, 8, 20);
           ctx.strokeRect(pt.x - 4, pt.y - TILE_H / 2 - 18, 8, 20);
-          ctx.fillStyle = '#ffd449';
+          ctx.fillStyle = isCellar ? '#ff9d2e' : '#ffd449';
           ctx.fillRect(pt.x - 5, pt.y - TILE_H / 2 - 21, 10, 4);
+        }
+
+        // Clickable Frontier Expansion Signposts outside Main Ranch borders!
+        if (!isVisiting && activeLoc === 'main') {
+          const nextExp = EXPANSIONS.find((ex) => ex.tier === state.unlockedTier + 1);
+          if (nextExp) {
+            const drawSign = (sx: number, sy: number) => {
+              ctx.save();
+              ctx.fillStyle = '#5c3818';
+              ctx.strokeStyle = '#2a1608';
+              ctx.lineWidth = 1.6;
+              ctx.fillRect(sx - 4, sy - 20, 8, 24);
+              ctx.strokeRect(sx - 4, sy - 20, 8, 24);
+              ctx.fillStyle = '#f5dea6';
+              ctx.strokeStyle = '#5c3410';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.roundRect(sx - 56, sy - 46, 112, 28, 6);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#3d2107';
+              ctx.font = '800 11px Nunito, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(`Расширить ${nextExp.size}×${nextExp.size}`, sx, sy - 32);
+              ctx.restore();
+            };
+            const sePost = isoToWorld(viewMapSize + 0.9, Math.floor(viewMapSize / 2));
+            const swPost = isoToWorld(Math.floor(viewMapSize / 2), viewMapSize + 0.9);
+            drawSign(sePost.x, sePost.y);
+            drawSign(swPost.x, swPost.y);
+          }
         }
 
         // Only show faint isometric placement grid while placing/moving!
@@ -535,8 +620,8 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           }
         }
 
-        // Continuous FULL-SPAN isometric Railway extending beyond viewport edges (no floating stripe!)
-        {
+        // Continuous FULL-SPAN isometric Railway on Main Ranch only (no floating stripe in cellar!)
+        if (!isCellar) {
           const rStart = isoToWorld(-1.15, -18);
           const rEnd = isoToWorld(-1.15, viewMapSize + 20);
           const dxr = rEnd.x - rStart.x;
@@ -574,8 +659,8 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           // Full-span railway ends cleanly without floating bare square
         }
 
-        // Outer wild forest border ring (lush framing outside unlocked ranch meadow!)
-        {
+        // Outer wild forest border ring (skip in underground cellar!)
+        if (!isCellar) {
           const pineImg = getLoadedSprite(viewSeason === 'winter' ? 'vk/obs_wild_pine_snow' : 'vk/obs_wild_pine');
           const oakImg = getLoadedSprite(viewSeason === 'winter' ? 'vk/obs_wild_pine_snow' : 'vk/obs_wild_oak');
           if (pineImg) {
@@ -602,13 +687,20 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           }
         }
 
-        if (trainAnimRef.current.active) {
+        if (trainAnimRef.current.active && !isCellar) {
           trainAnimRef.current.progress += dt * 2.5;
           const ty = trainAnimRef.current.progress;
           if (ty > viewMapSize + 4) trainAnimRef.current.active = false;
           else {
             const tp = isoToWorld(-1.1, ty);
-            drawTrainLocomotive(ctx, tp.x, tp.y - 12);
+            const locoImg = getLoadedSprite('vk/train_loco');
+            if (locoImg) {
+              const lw = 148;
+              const lh = (locoImg.naturalHeight / locoImg.naturalWidth) * lw;
+              ctx.drawImage(locoImg, tp.x - lw / 2, tp.y - lh + 18, lw, lh);
+            } else {
+              drawTrainLocomotive(ctx, tp.x, tp.y - 12);
+            }
           }
         }
 
@@ -704,30 +796,51 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                     : st.progress < 0.33 ? 1
                     : st.progress < 0.66 ? 2
                     : 3;
-                  const cropKey = `vk/crop_${e.cropId}_s${stageNum}`;
-                  const cropImg = getLoadedSprite(cropKey) ?? getLoadedSprite(`vk/crop_${e.cropId}_s4`);
+                  const cropDef = CROP_BY_ID[e.cropId];
+                  const stageKey = cropDef?.stages?.[stageNum - 1] ?? `vk/crop_${e.cropId}_s${stageNum}`;
+                  const cropImg = getLoadedSprite(stageKey) ?? getLoadedSprite(`vk/crop_${e.cropId}_s4`);
                   if (cropImg) {
-                    const sway = st.stage === 'ripe' ? Math.sin(time * 2.2 + e.x) * 1.1 : 0;
-                    const dw = stageNum === 4 ? 86 : 80;
-                    const dh = (cropImg.naturalHeight / cropImg.naturalWidth) * dw;
-                    ctx.save();
-                    if (inDanger) {
-                      ctx.fillStyle = 'rgba(225, 30, 20, 0.22)';
-                      ctx.beginPath();
-                      ctx.ellipse(p.x, p.y + 2, TILE_W * 0.44, TILE_H * 0.44, 0, 0, Math.PI * 2);
-                      ctx.fill();
-                    }
-                    if (st.stage === 'withered') {
-                      ctx.globalAlpha = 0.62;
-                      ctx.drawImage(cropImg, p.x - dw / 2 + sway * 0.4, p.y - dh + 22, dw, dh);
-                      ctx.fillStyle = 'rgba(92, 62, 24, 0.48)';
-                      ctx.beginPath();
-                      ctx.ellipse(p.x, p.y - 6, dw * 0.36, dh * 0.34, 0, 0, Math.PI * 2);
-                      ctx.fill();
+                    if (e.cropId.startsWith('mush_')) {
+                      drawPlowedPlot(ctx, p.x, p.y, null, 'empty', 0, viewSeason, time);
+                      const mScale = [0.52, 0.70, 0.86, 1.0][stageNum - 1];
+                      const mSize = 54 * mScale;
+                      const mh = (cropImg.naturalHeight / cropImg.naturalWidth) * mSize;
+                      ctx.save();
+                      if (e.cropId === 'mush_glow' && st.stage === 'ripe') {
+                        const mg = ctx.createRadialGradient(p.x, p.y - 12, 4, p.x, p.y - 12, 36);
+                        mg.addColorStop(0, 'rgba(69, 230, 184, 0.52)');
+                        mg.addColorStop(1, 'rgba(69, 230, 184, 0)');
+                        ctx.fillStyle = mg;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y - 12, 36, 0, Math.PI * 2);
+                        ctx.fill();
+                      }
+                      if (st.stage === 'withered') ctx.globalAlpha = 0.55;
+                      ctx.drawImage(cropImg, p.x - mSize / 2, p.y - mh + 12, mSize, mh);
+                      ctx.restore();
                     } else {
-                      ctx.drawImage(cropImg, p.x - dw / 2 + sway * 0.4, p.y - dh + 22, dw, dh);
+                      const sway = st.stage === 'ripe' ? Math.sin(time * 2.2 + e.x) * 1.1 : 0;
+                      const dw = stageNum === 4 ? 86 : 80;
+                      const dh = (cropImg.naturalHeight / cropImg.naturalWidth) * dw;
+                      ctx.save();
+                      if (inDanger) {
+                        ctx.fillStyle = 'rgba(225, 30, 20, 0.22)';
+                        ctx.beginPath();
+                        ctx.ellipse(p.x, p.y + 2, TILE_W * 0.44, TILE_H * 0.44, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                      }
+                      if (st.stage === 'withered') {
+                        ctx.globalAlpha = 0.62;
+                        ctx.drawImage(cropImg, p.x - dw / 2 + sway * 0.4, p.y - dh + 22, dw, dh);
+                        ctx.fillStyle = 'rgba(92, 62, 24, 0.48)';
+                        ctx.beginPath();
+                        ctx.ellipse(p.x, p.y - 6, dw * 0.36, dh * 0.34, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                      } else {
+                        ctx.drawImage(cropImg, p.x - dw / 2 + sway * 0.4, p.y - dh + 22, dw, dh);
+                      }
+                      ctx.restore();
                     }
-                    ctx.restore();
                   } else {
                     drawPlowedPlot(ctx, p.x, p.y, e.cropId, st.stage, st.progress, viewSeason, time);
                   }
@@ -868,21 +981,47 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                     drawWithHover(aniImg, p.x - dw / 2, p.y - dh + 18, dw, dh, aniKey);
                   }
                 }
-              // === DISTINCT ORIGINAL PREDATORS (GROUNDED — NO LEVITATION!) ===
+              // === DISTINCT ORIGINAL PREDATORS & CELLAR BANDITS (GROUNDED — NO LEVITATION!) ===
               } else if (e.type === 'predator') {
-                const pDef = PREDATOR_BY_ID[e.kind];
-                const predKey = pDef?.sprite ?? 'pred_wolf';
-                const predImg = getLoadedSprite(predKey) ?? getLoadedSprite('pred_wolf');
-                if (predImg) {
-                  const targetH = PREDATOR_HEIGHTS[e.kind] ?? 62;
-                  const sc = targetH / predImg.naturalHeight;
-                  const dw = predImg.naturalWidth * sc;
-                  const dh = predImg.naturalHeight * sc;
-                  ctx.fillStyle = 'rgba(18, 30, 8, 0.32)';
+                if (e.kind === 'bandit_scout' || e.kind === 'bandit_boss') {
+                  ctx.fillStyle = 'rgba(12, 10, 8, 0.42)';
                   ctx.beginPath();
-                  ctx.ellipse(p.x, p.y + 14, Math.max(14, dw * 0.34), Math.max(6, dw * 0.14), 0, 0, Math.PI * 2);
+                  ctx.ellipse(p.x, p.y + 15, 20, 8, 0, 0, Math.PI * 2);
                   ctx.fill();
-                  drawWithHover(predImg, p.x - dw / 2, p.y - dh + 20, dw, dh, predKey);
+                  drawAvatar(
+                    ctx,
+                    p.x,
+                    p.y + 14,
+                    e.kind === 'bandit_boss' ? 88 : 78,
+                    e.kind === 'bandit_boss' ? BANDIT_BOSS_AVATAR : BANDIT_SCOUT_AVATAR,
+                    { isBandit: true, facingLeft: (e.x + e.y) % 2 === 0 }
+                  );
+                } else {
+                  const pDef = PREDATOR_BY_ID[e.kind];
+                  const predKey = pDef?.sprite ?? 'pred_wolf';
+                  const predImg = getLoadedSprite(predKey) ?? getLoadedSprite('pred_wolf');
+                  if (predImg) {
+                    const targetH = PREDATOR_HEIGHTS[e.kind] ?? 62;
+                    const sc = targetH / predImg.naturalHeight;
+                    const dw = predImg.naturalWidth * sc;
+                    const dh = predImg.naturalHeight * sc;
+                    ctx.fillStyle = 'rgba(18, 30, 8, 0.32)';
+                    ctx.beginPath();
+                    ctx.ellipse(p.x, p.y + 14, Math.max(14, dw * 0.34), Math.max(6, dw * 0.14), 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    drawWithHover(predImg, p.x - dw / 2, p.y - dh + 20, dw, dh, predKey);
+                  }
+                }
+              // === FLUTTERING BUTTERFLIES (Butterfly Valley!) ===
+              } else if (e.type === 'butterfly') {
+                const bfImg = getLoadedSprite(e.kind) ?? getLoadedSprite('butterfly_pink');
+                if (bfImg) {
+                  const fx = p.x + Math.sin(time * 2.6 + e.x * 1.7) * 14;
+                  const fy = p.y - 26 + Math.cos(time * 3.4 + e.y * 1.3) * 7;
+                  const wing = 0.72 + Math.abs(Math.sin(time * 12 + e.x)) * 0.28;
+                  const bw = 34 * wing;
+                  const bh = 26;
+                  drawWithHover(bfImg, fx - bw / 2, fy - bh / 2, bw, bh, e.kind);
                 }
               // === DECORATIONS & STATUES ===
               } else if (e.type === 'decoration') {
@@ -938,27 +1077,24 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           });
         }
 
-        // Real Clean Farmer Avatar (equipped outfit from Atelier / Shop!)
+        // Layered Customizable Farmer Avatar (zero ctx.filter, grounded when idle!)
         if (!isVisiting) {
           items.push({
             depth: av.x + av.y - 0.1,
             draw: () => {
               const ap = isoToWorld(av.x - 0.5, av.y - 0.5);
               const moving = Math.hypot(av.tx - av.x, av.ty - av.y) > 0.08;
-              const bob = moving ? Math.abs(Math.sin(time * 14)) * 5 : 0;
-              const outfitId = state.equippedOutfit ?? (state.avatarGender === 'cowgirl' ? 'cowgirl_classic' : 'cowboy_classic');
-              const outfit = AVATAR_OUTFITS.find((o) => o.id === outfitId) ?? AVATAR_OUTFITS[0];
-              const avImg = getLoadedSprite(outfit.sprite) ?? getLoadedSprite('vk/avatar_cowboy_clean');
-              // Contact shadow
+              const appearance = state.avatar ?? createDefaultAvatar(state.avatarGender);
+              // Grounded contact shadow
               ctx.save();
               ctx.fillStyle = 'rgba(20, 32, 10, 0.34)';
-              ctx.beginPath(); ctx.ellipse(ap.x, ap.y + 16, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
-              if (avImg) {
-                const dh = 82;
-                const dw = (avImg.naturalWidth / avImg.naturalHeight) * dh;
-                if (outfit.filter) ctx.filter = outfit.filter;
-                ctx.drawImage(avImg, ap.x - dw / 2, ap.y - dh + 18 - bob, dw, dh);
-              }
+              ctx.beginPath();
+              ctx.ellipse(ap.x, ap.y + 16, 17, 7, 0, 0, Math.PI * 2);
+              ctx.fill();
+              drawAvatar(ctx, ap.x, ap.y + 16, 86, appearance, {
+                walkPhase: moving ? time * 14 : 0,
+                facingLeft: av.tx < av.x - 0.05,
+              });
               ctx.restore();
               if (now < av.bubbleUntil && av.bubbleText) {
                 ctx.font = '700 12px Nunito, sans-serif';
@@ -1058,7 +1194,7 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           // Ghost sprite itself
           let ghostImg: HTMLImageElement | null = null;
           let ghostW = 86;
-          if (placement.kind === 'crop') ghostImg = getLoadedSprite(`vk/crop_${placement.itemId}_s4`);
+          if (placement.kind === 'crop') ghostImg = getLoadedSprite(CROP_BY_ID[placement.itemId]?.stages?.[3] ?? `vk/crop_${placement.itemId}_s4`);
           else if (placement.kind === 'tree') ghostImg = getLoadedSprite(`vk/tree_${placement.itemId}_s4`);
           else if (placement.entityType === 'animal') ghostImg = getLoadedSprite(`vk/ani_${placement.itemId}_s4`);
           else if (placement.entityType === 'building') {
@@ -1127,8 +1263,8 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
 
         ctx.restore();
 
-        // Winter falling snow (only when animations enabled!)
-        if (viewSeason === 'winter') {
+        // Winter falling snow (only when animations enabled and not in underground cellar!)
+        if (viewSeason === 'winter' && !isCellar) {
           for (const f of snowRef.current) {
             if (animOn) {
               f.x += f.vx * dt; f.y += f.vy * dt;
@@ -1218,6 +1354,9 @@ function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, text: st
 }
 
 function getHoverTooltipLines(e: WorldEntity, state: RanchState, now: number, isVisiting: boolean): string[] {
+  if (e.type === 'butterfly') {
+    return ['Бабочка Долины', 'Клик — поймать (+65🪙 +18⭐)'];
+  }
   if (e.type === 'predator') {
     const def = PREDATOR_BY_ID[e.kind];
     if (!def) return [];

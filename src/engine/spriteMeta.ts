@@ -34,6 +34,10 @@ export const BUILDING_DRAW_SPECS: Record<string, SpriteDrawSpec> = {
   ranch: { width: 235, footY: 62 },
   witch: { width: 228, footY: 60 },
   santahouse: { width: 235, footY: 62 },
+  station: { width: 230, footY: 56 },
+  depot: { width: 224, footY: 54 },
+  trap: { width: 146, footY: 44 },
+  mine: { width: 162, footY: 48 },
 };
 
 export const ANIMAL_HEIGHTS: Record<string, number> = {
@@ -70,4 +74,6 @@ export const PREDATOR_HEIGHTS: Record<string, number> = {
   boar: 60,
   wolf: 66,
   bear: 80,
+  bandit_scout: 78,
+  bandit_boss: 88,
 };

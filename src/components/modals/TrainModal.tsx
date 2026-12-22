@@ -1,6 +1,6 @@
-import React from 'react';
-import { formatDuration } from '../../game/catalog';
-import type { RanchState } from '../../game/types';
+import React, { useState } from 'react';
+import { WORLD_LOCATIONS, formatDuration } from '../../game/catalog';
+import type { LocationId, RanchState } from '../../game/types';
 
 interface TrainModalProps {
   ranch: RanchState;
@@ -8,6 +8,7 @@ interface TrainModalProps {
   onClose: () => void;
   onFillCrate: (crateId: string) => void;
   onSendTrain: () => void;
+  onTravel?: (loc: LocationId) => void;
 }
 
 export const TrainModal: React.FC<TrainModalProps> = ({
@@ -16,10 +17,13 @@ export const TrainModal: React.FC<TrainModalProps> = ({
   onClose,
   onFillCrate,
   onSendTrain,
+  onTravel,
 }) => {
+  const [tab, setTab] = useState<'freight' | 'passenger'>('freight');
   const { train } = ranch;
   const allFilled = train.crates.every((c) => c.filled);
   const returnsSec = Math.max(0, Math.ceil((train.returnsAt - now) / 1000));
+  const activeLoc: LocationId = ranch.activeLocation ?? 'main';
 
   const getStock = (itemId: string) => {
     if (itemId === 'wood') return ranch.resources.wood;
@@ -29,13 +33,55 @@ export const TrainModal: React.FC<TrainModalProps> = ({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-frame" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <span>🚂 Железная дорога</span>
-          <button className="modal-close" onClick={onClose}>✕</button>
+      <div className="modal-frame wide" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="modal-header"
+          style={{
+            background: 'linear-gradient(180deg, #4b5563 0%, #262c33 100%)',
+            borderBottom: '3px solid #161a1f',
+            padding: '8px 14px',
+          }}
+        >
+          <span style={{ fontFamily: 'Merriweather, Georgia, serif', fontSize: 20 }}>
+            Вокзал и Депо — Железная дорога
+          </span>
+          <button className="sq-close-x-btn" onClick={onClose}>
+            <img src="/assets/ui/sq/btn_close_x.png" alt="✕" />
+          </button>
         </div>
+
+        <div className="modal-tabs" style={{ padding: '8px 14px 0', display: 'flex', gap: 6 }}>
+          <button className={`sq-tab ${tab === 'freight' ? 'active' : ''}`} onClick={() => setTab('freight')}>
+            Товарный поезд (Депо)
+          </button>
+          <button className={`sq-tab ${tab === 'passenger' ? 'active' : ''}`} onClick={() => setTab('passenger')}>
+            Пассажирский экспресс (Вокзал)
+          </button>
+        </div>
+
         <div className="modal-body" style={{ textAlign: 'center' }}>
-          {train.status === 'departed' ? (
+          {tab === 'passenger' ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 10 }}>
+              {WORLD_LOCATIONS.map((loc) => {
+                const here = activeLoc === loc.id;
+                return (
+                  <div key={loc.id} className="sq-card" style={{ borderColor: here ? '#2f9b1a' : '#9d7441', gap: 6 }}>
+                    <img src={loc.preview} alt={loc.name} style={{ width: 60, height: 50, objectFit: 'contain' }} />
+                    <div className="sq-card-title">{loc.name}</div>
+                    <div className="sq-card-stats" style={{ minHeight: 32 }}>{loc.desc}</div>
+                    <button
+                      className={here ? 'btn-green' : 'btn-blue'}
+                      disabled={here || !onTravel}
+                      style={{ width: '100%', padding: '6px 8px', fontSize: 12 }}
+                      onClick={() => { onTravel?.(loc.id); onClose(); }}
+                    >
+                      {here ? 'Вы на станции ✓' : 'Поехать на поезде'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : train.status === 'departed' ? (
             <div style={{ padding: 24 }}>
               <div style={{ fontSize: 64 }}>🚂💨</div>
               <h3>Поезд в пути!</h3>

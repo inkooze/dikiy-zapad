@@ -98,6 +98,10 @@ export function cloneState(state: RanchState): RanchState {
     buildingSkins: { ...(state.buildingSkins ?? {}) },
     manualMasteryBoost: state.manualMasteryBoost ? { ...state.manualMasteryBoost } : undefined,
     wishlist: [...(state.wishlist ?? [])],
+    avatar: state.avatar ? { ...state.avatar } : undefined,
+    greenhouseSlots: state.greenhouseSlots ? state.greenhouseSlots.map((sl) => ({ ...sl })) : undefined,
+    claimedBounties: state.claimedBounties ? [...state.claimedBounties] : [],
+    trapActive: state.trapActive ? { ...state.trapActive } : null,
   };
 }
 
@@ -149,7 +153,8 @@ export function getPredatorCovering(state: RanchState, entity: WorldEntity): Wor
 export function getPredatorExtraEnergy(state: RanchState, predator: WorldEntity): number {
   const def = PREDATOR_BY_ID[predator.kind];
   if (!def) return 2;
-  const discount = hasConstructedBuilding(state, 'sheriff') ? 1 : 0;
+  const hasSheriff = hasConstructedBuilding(state, 'sheriff');
+  const discount = (state.sheriffLevel ?? (hasSheriff ? 1 : 0)) + (hasSheriff ? 0 : 0);
   return Math.max(1, def.extraEnergy - discount);
 }
 
@@ -467,6 +472,34 @@ export function interactWithEntity(
   if (!ent) return { ok: false };
   const now = Date.now();
 
+  // Catching a fluttering butterfly in Butterfly Valley!
+  if (ent.type === 'butterfly') {
+    state.entities = state.entities.filter((e) => e.id !== ent.id);
+    state.butterfliesCaught = (state.butterfliesCaught ?? 0) + 1;
+    const drops: LootDrop[] = [
+      makeDrop(ent.x + 0.5, ent.y + 0.5, 'coin', 65),
+      makeDrop(ent.x + 0.5, ent.y + 0.5, 'xp', 18),
+    ];
+    const col = maybeDropCollection(state, ent.x + 0.5, ent.y + 0.5, 'harvest', 0.65);
+    if (col) drops.push(col);
+    bus.onLoot(drops);
+    bus.onSound('xp');
+    bus.onToast(`Бабочка поймана! Всего: ${state.butterfliesCaught} (+65 🪙, +18 XP)`, 'green');
+    // Respawn a fresh butterfly elsewhere on the meadow
+    const rx = Math.max(2, Math.min(state.mapSize - 3, Math.floor(Math.random() * (state.mapSize - 4)) + 2));
+    const ry = Math.max(3, Math.min(state.mapSize - 3, Math.floor(Math.random() * (state.mapSize - 5)) + 3));
+    state.entities.push({
+      id: genId('bf'),
+      type: 'butterfly',
+      kind: Math.random() < 0.5 ? 'butterfly_pink' : 'butterfly_red',
+      x: rx,
+      y: ry,
+      sizeW: 1,
+      sizeH: 1,
+    });
+    return { ok: true };
+  }
+
   // Clicking a Predator directly chases it!
   if (ent.type === 'predator') {
     const def = PREDATOR_BY_ID[ent.kind];
@@ -490,6 +523,9 @@ export function interactWithEntity(
 
     if (ent.hp <= 0) {
       state.entities = state.entities.filter((e) => e.id !== ent.id);
+      if (ent.kind === 'bandit_scout' || ent.kind === 'bandit_boss') {
+        state.banditsDefeated = (state.banditsDefeated ?? 0) + 1;
+      }
       addStat(state, 'predatorsChased', 1);
       const drops: LootDrop[] = [
         makeDrop(ent.x + 0.5, ent.y + 0.5, 'coin', def.coinReward),
@@ -907,14 +943,21 @@ export function expandTerritory(state: RanchState, bus: SimEventBus): boolean {
     bus.onToast(`Нужно ${next.coinCost} монет и ${next.woodCost} дров!`, 'danger');
     return false;
   }
-  const oldSize = state.mapSize;
+  const isMain = (state.activeLocation ?? 'main') === 'main';
+  const oldSize = isMain ? state.mapSize : (state.locations?.main?.mapSize ?? state.mapSize);
   state.resources.coins -= next.coinCost;
   state.resources.wood -= next.woodCost;
-  state.mapSize = next.size;
   state.unlockedTier = next.tier;
   addStat(state, 'expansionsBought', 1);
-  const newObs = spawnFrontierObstacles(state.entities, state.mapSize, oldSize);
-  state.entities.push(...newObs);
+  if (isMain) {
+    state.mapSize = next.size;
+    const newObs = spawnFrontierObstacles(state.entities, state.mapSize, oldSize);
+    state.entities.push(...newObs);
+  } else if (state.locations?.main) {
+    state.locations.main.mapSize = next.size;
+    const newObs = spawnFrontierObstacles(state.locations.main.entities, next.size, oldSize);
+    state.locations.main.entities.push(...newObs);
+  }
   grantXp(state, 90, bus);
   bus.onSound('buildComplete');
   bus.onToast(`Открыта новая земля: ${next.name}!`, 'gold');

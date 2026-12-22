@@ -1,3 +1,4 @@
+import { createDefaultAvatar } from './avatarCatalog';
 import {
   BUILDING_BY_ID,
   MATERIALS,
@@ -210,6 +211,22 @@ export function createStarterRanch(
   const entities: WorldEntity[] = [];
 
   // Place iconic original VK buildings so frame 1 looks 100% like the real 2010 game!
+  const stationDef = BUILDING_BY_ID.station;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'station', x: 0, y: 1,
+    sizeW: stationDef.sizeW, sizeH: stationDef.sizeH, constructed: true,
+    hitsDone: stationDef.hitsRequired, hitsRequired: stationDef.hitsRequired,
+    materialsAdded: { ...stationDef.materialsRequired }, lastCollectedAt: now,
+  });
+
+  const depotDef = BUILDING_BY_ID.depot;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'depot', x: 0, y: 5,
+    sizeW: depotDef.sizeW, sizeH: depotDef.sizeH, constructed: true,
+    hitsDone: depotDef.hitsRequired, hitsRequired: depotDef.hitsRequired,
+    materialsAdded: { ...depotDef.materialsRequired }, lastCollectedAt: now,
+  });
+
   const houseDef = BUILDING_BY_ID.lachuga;
   entities.push({
     id: genId('bldg'), type: 'building', kind: 'lachuga', x: 6, y: 2,
@@ -440,6 +457,24 @@ export function createStarterRanch(
     seederOwned: false,
     seederActive: false,
     wishlist: [],
+    avatar: createDefaultAvatar(avatarGender),
+    stamps: 5,
+    shedLevel: 1,
+    sheepFarmLevel: 1,
+    greenhouseLevel: 1,
+    greenhouseSlots: [
+      { cropId: null, plantedAt: 0 },
+      { cropId: null, plantedAt: 0 },
+      { cropId: null, plantedAt: 0 },
+      { cropId: null, plantedAt: 0 },
+    ],
+    sheriffLevel: 1,
+    claimedBounties: [],
+    trapActive: null,
+    trapTamedCount: 0,
+    santaStockings: 0,
+    butterfliesCaught: 0,
+    banditsDefeated: 0,
     updatedAt: now,
   };
 }
@@ -488,4 +523,181 @@ export function createNorthLocationEntities(): { mapSize: number; season: 'winte
     if (!isTileOccupied(entities, g.x, g.y, 1, 1, mapSize)) entities.push(g);
   }
   return { mapSize, season: 'winter', entities };
+}
+
+export function createButterfliesLocationEntities(): { mapSize: number; season: 'summer'; entities: WorldEntity[] } {
+  const mapSize = 18;
+  const now = Date.now();
+  const entities: WorldEntity[] = [];
+
+  const greenhouse = BUILDING_BY_ID.greenhouse;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'greenhouse', x: 7, y: 3,
+    sizeW: greenhouse.sizeW, sizeH: greenhouse.sizeH, constructed: true,
+    hitsDone: greenhouse.hitsRequired, hitsRequired: greenhouse.hitsRequired,
+    materialsAdded: { ...greenhouse.materialsRequired }, lastCollectedAt: now,
+  });
+
+  const flowerCoords: [number, number][] = [
+    [4, 7], [5, 7], [6, 7], [7, 7], [8, 7], [9, 7],
+    [4, 8], [5, 8], [8, 8], [9, 8], [11, 6], [12, 6], [11, 7], [12, 7],
+  ];
+  const flowerKinds = ['tulip', 'rose', 'flowers'];
+  flowerCoords.forEach(([fx, fy], idx) => {
+    const cid = flowerKinds[idx % flowerKinds.length];
+    entities.push({
+      id: genId('plot'), type: 'plot', kind: 'plot', x: fx, y: fy, sizeW: 1, sizeH: 1,
+      cropId: cid, plantedAt: now - getEffectiveGrowSec(cid, 'accelerated') * 1000 - 10_000, withered: false,
+    });
+  });
+
+  // Fluttering collectible butterflies!
+  const bfSpots: [number, number, string][] = [
+    [5, 6, 'butterfly_pink'], [7, 6, 'butterfly_red'], [9, 6, 'butterfly_pink'],
+    [11, 5, 'butterfly_red'], [6, 9, 'butterfly_pink'], [10, 9, 'butterfly_red'],
+    [13, 8, 'butterfly_pink'], [4, 10, 'butterfly_red'],
+  ];
+  for (const [bx, by, bk] of bfSpots) {
+    entities.push({ id: genId('bf'), type: 'butterfly', kind: bk, x: bx, y: by, sizeW: 1, sizeH: 1 });
+  }
+
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'stone_arch', x: 6, y: 11, sizeW: 2, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'bench', x: 9, y: 11, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'flower_bed', x: 4, y: 11, sizeW: 1, sizeH: 1 });
+
+  const reserved: WorldEntity[] = [...entities, { id: '_res_bf', type: 'decoration', kind: 'hay_bale', x: 3, y: 3, sizeW: 11, sizeH: 9 }];
+  const obs = spawnFrontierObstacles(reserved, mapSize).map((g) => ({
+    ...g, kind: g.kind === 'cactus' || g.kind === 'rock' ? 'flowers' : g.kind,
+  }));
+  for (const g of obs) {
+    if (!isTileOccupied(entities, g.x, g.y, 1, 1, mapSize)) entities.push(g);
+  }
+  return { mapSize, season: 'summer', entities };
+}
+
+export function createCellarLocationEntities(): { mapSize: number; season: 'summer'; entities: WorldEntity[] } {
+  const mapSize = 18;
+  const now = Date.now();
+  const entities: WorldEntity[] = [];
+
+  const mineDef = BUILDING_BY_ID.mine;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'mine', x: 2, y: 2,
+    sizeW: mineDef.sizeW, sizeH: mineDef.sizeH, constructed: true,
+    hitsDone: mineDef.hitsRequired, hitsRequired: mineDef.hitsRequired,
+    materialsAdded: { ...mineDef.materialsRequired }, lastCollectedAt: now,
+  });
+
+  // Glowing mushroom cultivation beds inside the cellar!
+  const mushBeds: [number, number, string][] = [
+    [6, 5, 'mush_champignon'], [7, 5, 'mush_chanterelle'], [8, 5, 'mush_porcini'], [9, 5, 'mush_glow'],
+    [6, 6, 'mush_glow'], [7, 6, 'mush_porcini'], [8, 6, 'mush_chanterelle'], [9, 6, 'mush_champignon'],
+  ];
+  for (const [mx, my, mid] of mushBeds) {
+    entities.push({
+      id: genId('plot'), type: 'plot', kind: 'plot', x: mx, y: my, sizeW: 1, sizeH: 1,
+      cropId: mid, plantedAt: now - getEffectiveGrowSec(mid, 'accelerated') * 1000 - 15_000, withered: false,
+    });
+  }
+
+  // Silver treasure chest & boulders
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'well', x: 11, y: 3, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('obs'), type: 'obstacle', kind: 'rock', x: 4, y: 10, sizeW: 1, sizeH: 1, hp: 3, maxHp: 3 });
+  entities.push({ id: genId('obs'), type: 'obstacle', kind: 'rock', x: 12, y: 9, sizeW: 1, sizeH: 1, hp: 3, maxHp: 3 });
+  entities.push({ id: genId('obs'), type: 'obstacle', kind: 'rock', x: 13, y: 5, sizeW: 1, sizeH: 1, hp: 3, maxHp: 3 });
+  entities.push({ id: genId('obs'), type: 'obstacle', kind: 'mushroom', x: 5, y: 9, sizeW: 1, sizeH: 1, hp: 1, maxHp: 1 });
+  entities.push({ id: genId('obs'), type: 'obstacle', kind: 'mushroom', x: 10, y: 10, sizeW: 1, sizeH: 1, hp: 1, maxHp: 1 });
+
+  // Cellar Bandits rendered as layered avatars matching original bandits!
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'bandit_scout', x: 11, y: 7, sizeW: 1, sizeH: 1, hp: 5, maxHp: 5, spawnedAt: now });
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'bandit_boss', x: 7, y: 10, sizeW: 1, sizeH: 1, hp: 7, maxHp: 7, spawnedAt: now });
+
+  return { mapSize, season: 'summer', entities };
+}
+
+export function createForestLocationEntities(): { mapSize: number; season: 'summer'; entities: WorldEntity[] } {
+  const mapSize = 18;
+  const now = Date.now();
+  const entities: WorldEntity[] = [];
+
+  const rangerDef = BUILDING_BY_ID.ranger;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'ranger', x: 6, y: 4,
+    sizeW: rangerDef.sizeW, sizeH: rangerDef.sizeH, constructed: true,
+    hitsDone: rangerDef.hitsRequired, hitsRequired: rangerDef.hitsRequired,
+    materialsAdded: { ...rangerDef.materialsRequired }, lastCollectedAt: now,
+  });
+
+  const trapDef = BUILDING_BY_ID.trap;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'trap', x: 10, y: 5,
+    sizeW: trapDef.sizeW, sizeH: trapDef.sizeH, constructed: true,
+    hitsDone: trapDef.hitsRequired, hitsRequired: trapDef.hitsRequired,
+    materialsAdded: { ...trapDef.materialsRequired }, lastCollectedAt: now,
+  });
+
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'boar', x: 4, y: 9, sizeW: 1, sizeH: 1, hp: 5, maxHp: 5, spawnedAt: now });
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'wolf', x: 12, y: 10, sizeW: 1, sizeH: 1, hp: 5, maxHp: 5, spawnedAt: now });
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'bear', x: 8, y: 12, sizeW: 1, sizeH: 1, hp: 6, maxHp: 6, spawnedAt: now });
+
+  const reserved: WorldEntity[] = [...entities, { id: '_res_forest', type: 'decoration', kind: 'hay_bale', x: 5, y: 4, sizeW: 8, sizeH: 5 }];
+  const generated = spawnFrontierObstacles(reserved, mapSize).map((g) => ({
+    ...g, kind: g.kind === 'cactus' ? 'pine' : g.kind === 'flowers' ? 'berry' : g.kind,
+  }));
+  for (const g of generated) {
+    if (!isTileOccupied(entities, g.x, g.y, 1, 1, mapSize)) entities.push(g);
+  }
+  return { mapSize, season: 'summer', entities };
+}
+
+export function createSuburbLocationEntities(): { mapSize: number; season: 'summer'; entities: WorldEntity[] } {
+  const mapSize = 18;
+  const now = Date.now();
+  const entities: WorldEntity[] = [];
+
+  for (let cx = 3; cx <= 14; cx++) {
+    entities.push({ id: genId('deco'), type: 'decoration', kind: 'path_cobble', x: cx, y: 7, sizeW: 1, sizeH: 1 });
+    entities.push({ id: genId('deco'), type: 'decoration', kind: 'path_cobble', x: cx, y: 8, sizeW: 1, sizeH: 1 });
+  }
+
+  const houseDef = BUILDING_BY_ID.house;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'house', x: 3, y: 3,
+    sizeW: houseDef.sizeW, sizeH: houseDef.sizeH, constructed: true,
+    hitsDone: houseDef.hitsRequired, hitsRequired: houseDef.hitsRequired,
+    materialsAdded: { ...houseDef.materialsRequired }, lastCollectedAt: now,
+  });
+
+  const atelierDef = BUILDING_BY_ID.atelier;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'atelier', x: 8, y: 4,
+    sizeW: atelierDef.sizeW, sizeH: atelierDef.sizeH, constructed: true,
+    hitsDone: atelierDef.hitsRequired, hitsRequired: atelierDef.hitsRequired,
+    materialsAdded: { ...atelierDef.materialsRequired }, lastCollectedAt: now,
+  });
+
+  const zemlyaDef = BUILDING_BY_ID.zemlya;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'zemlya', x: 12, y: 4,
+    sizeW: zemlyaDef.sizeW, sizeH: zemlyaDef.sizeH, constructed: true,
+    hitsDone: zemlyaDef.hitsRequired, hitsRequired: zemlyaDef.hitsRequired,
+    materialsAdded: { ...zemlyaDef.materialsRequired }, lastCollectedAt: now,
+  });
+
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'streetlamp', x: 5, y: 9, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'bench', x: 7, y: 9, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'streetlamp', x: 10, y: 9, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'flower_bed', x: 6, y: 10, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'flower_bed', x: 9, y: 10, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'stone_arch', x: 12, y: 9, sizeW: 2, sizeH: 1 });
+
+  return { mapSize, season: 'summer', entities };
+}
+
+export function createLocationEntities(loc: 'butterflies' | 'cellar' | 'forest' | 'suburb' | 'north') {
+  if (loc === 'butterflies') return createButterfliesLocationEntities();
+  if (loc === 'cellar') return createCellarLocationEntities();
+  if (loc === 'forest') return createForestLocationEntities();
+  if (loc === 'suburb') return createSuburbLocationEntities();
+  return createNorthLocationEntities();
 }

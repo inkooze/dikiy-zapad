@@ -19,6 +19,7 @@ import {
   SHOP_EXTRAS,
   SPEED_CONFIG,
   TREE_BY_ID,
+  WORLD_LOCATIONS,
   getEffectiveTreeHarvestSec,
   getTodayStr,
 } from './game/catalog';
@@ -50,6 +51,7 @@ import { buildNpcNeighbors } from './game/neighbors';
 import { QUEST_BY_ID } from './game/quests';
 import type {
   ActionQueueItem,
+  AvatarAppearance,
   AvatarGender,
   FloatingText,
   LocationId,
@@ -60,7 +62,7 @@ import type {
   ToolMode,
   WorldEntity,
 } from './game/types';
-import { createNorthLocationEntities, createStarterRanch, genId, generateTrainCrates } from './game/worldGen';
+import { createLocationEntities, createStarterRanch, genId, generateTrainCrates } from './game/worldGen';
 import {
   claimCloudInboxGifts,
   clearLocalSave,
@@ -87,10 +89,13 @@ import { VisitingBanner } from './components/VisitingBanner';
 import { AcademyModal } from './components/modals/AcademyModal';
 import { AtelierModal } from './components/modals/AtelierModal';
 import { BuildingStyleModal } from './components/modals/BuildingStyleModal';
+import { CharacterCreatorModal } from './components/modals/CharacterCreatorModal';
 import { ConstructionModal } from './components/modals/ConstructionModal';
+import { createDefaultAvatar } from './game/avatarCatalog';
 import { DailyBonusModal } from './components/modals/DailyBonusModal';
 import { FarmerPathModal } from './components/modals/FarmerPathModal';
 import { InviteNeighborModal } from './components/modals/InviteNeighborModal';
+import { LocationMapModal } from './components/modals/LocationMapModal';
 import { MashaDialogModal } from './components/modals/MashaDialogModal';
 import { MarketModal } from './components/modals/MarketModal';
 import { MasteryModal } from './components/modals/MasteryModal';
@@ -100,6 +105,16 @@ import { StorageCollectionsModal } from './components/modals/StorageCollectionsM
 import { TradingQuarterModal } from './components/modals/TradingQuarterModal';
 import { TrainModal } from './components/modals/TrainModal';
 import { WorkshopModal } from './components/modals/WorkshopModal';
+
+import { GreenhouseModal } from './components/modals/buildings/GreenhouseModal';
+import { LandOfficeModal } from './components/modals/buildings/LandOfficeModal';
+import { PostOfficeModal } from './components/modals/buildings/PostOfficeModal';
+import { RangerLodgeModal } from './components/modals/buildings/RangerLodgeModal';
+import { SantaHouseModal } from './components/modals/buildings/SantaHouseModal';
+import { ShedModal } from './components/modals/buildings/ShedModal';
+import { SheepFarmModal } from './components/modals/buildings/SheepFarmModal';
+import { SheriffModal } from './components/modals/buildings/SheriffModal';
+import { ZooShopModal } from './components/modals/buildings/ZooShopModal';
 
 import { FishingModal } from './components/minigames/FishingModal';
 import { PokerModal } from './components/minigames/PokerModal';
@@ -127,7 +142,18 @@ type ActiveModal =
   | { type: 'ranchHub' }
   | { type: 'atelier' }
   | { type: 'academy' }
-  | { type: 'buildingStyle'; entityId: string };
+  | { type: 'buildingStyle'; entityId: string }
+  | { type: 'characterCreator' }
+  | { type: 'locationMap' }
+  | { type: 'postOffice' }
+  | { type: 'landOffice'; initialTab?: 'expand' | 'locations' }
+  | { type: 'sheriff' }
+  | { type: 'zooShop' }
+  | { type: 'sheepFarm' }
+  | { type: 'greenhouse' }
+  | { type: 'shed'; title?: string }
+  | { type: 'rangerLodge' }
+  | { type: 'santaHouse' };
 
 export function App() {
   const canvasRef = useRef<IsoCanvasHandle | null>(null);
@@ -141,6 +167,7 @@ export function App() {
   const [toolMode, setToolMode] = useState<ToolMode>('cursor');
   const [placement, setPlacement] = useState<PlacementMode | null>(null);
   const [modal, setModal] = useState<ActiveModal>(null);
+  const [splashCreator, setSplashCreator] = useState<{ name: string; gender: AvatarGender } | null>(null);
 
   // v4 Action Queue, Building Context Menu, Hold Radial Menu & Quick Seed Bar
   const [actionQueue, setActionQueue] = useState<ActionQueueItem[]>([]);
@@ -311,13 +338,15 @@ export function App() {
   }, []);
 
   // Save key bumped to v2 so old non-original test saves don't clash!
-  const handleStartNew = (name: string, gender: AvatarGender) => {
+  const handleStartNew = (name: string, gender: AvatarGender, customAvatar?: AvatarAppearance) => {
     soundEngine.unlock();
     soundEngine.play('levelUp');
     const uid = `ranch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     const starter = createStarterRanch(uid, name, gender);
+    starter.avatar = customAvatar ?? createDefaultAvatar(gender);
     setRanch(starter);
     saveLocalSave(starter);
+    setSplashCreator(null);
     setEntered(true);
     pushToast(`Добро пожаловать на Дикий Запад, ${starter.rancherName}!`, 'gold');
   };
@@ -441,11 +470,20 @@ export function App() {
     else if (m === 'poker') setModal({ type: 'poker' });
     else if (m === 'trading') setModal({ type: 'trading' });
     else if (m === 'storage') setModal({ type: 'storage', tab: 'storage' });
-    else if (m === 'neighbors') setModal({ type: 'invite' });
+    else if (m === 'neighbors') setModal({ type: 'postOffice' });
     else if (m === 'ranch') setModal({ type: 'ranchHub' });
     else if (m === 'atelier') setModal({ type: 'atelier' });
     else if (m === 'academy') setModal({ type: 'academy' });
     else if (m === 'workshop') setModal({ type: 'workshop', buildingId: kind });
+    else if (m === 'land') setModal({ type: 'landOffice', initialTab: 'expand' });
+    else if (m === 'sheriff') setModal({ type: 'sheriff' });
+    else if (m === 'zoo') setModal({ type: 'zooShop' });
+    else if (m === 'sheepfarm') setModal({ type: 'sheepFarm' });
+    else if (m === 'greenhouse') setModal({ type: 'greenhouse' });
+    else if (m === 'shed') setModal({ type: 'shed', title: kind === 'mine' ? 'Шахта и верстак' : 'Сарай и верстак' });
+    else if (m === 'ranger') setModal({ type: 'rangerLodge' });
+    else if (m === 'santa') setModal({ type: 'santaHouse' });
+    else if (m === 'train') setModal({ type: 'train' });
   };
 
   const handleEntityClick = (entity: WorldEntity, sx: number, sy: number) => {
@@ -818,14 +856,20 @@ export function App() {
       if (curLoc === targetLoc) return;
       if (!s.locations) s.locations = {};
       s.locations[curLoc] = { mapSize: s.mapSize, season: s.season, entities: s.entities };
-      const dest = s.locations[targetLoc] ?? (targetLoc === 'north' ? createNorthLocationEntities() : undefined);
+      const dest = s.locations[targetLoc] ?? (targetLoc !== 'main' ? createLocationEntities(targetLoc) : undefined);
       if (!dest) return;
       s.activeLocation = targetLoc;
       s.mapSize = dest.mapSize;
       s.season = dest.season;
       s.entities = dest.entities;
+      const locInfo = WORLD_LOCATIONS.find((l) => l.id === targetLoc);
       bus.onSound('trainWhistle');
-      bus.onToast(targetLoc === 'north' ? 'Добро пожаловать в Северные Земли!' : 'С возвращением на основное ранчо!', 'gold');
+      bus.onToast(
+        targetLoc === 'main'
+          ? 'С возвращением на основное ранчо!'
+          : `Добро пожаловать: ${locInfo?.name ?? targetLoc}!`,
+        'gold'
+      );
     });
     window.setTimeout(() => canvasRef.current?.centerCamera(), 60);
   };
@@ -930,12 +974,24 @@ export function App() {
 
   if (!entered || !ranch) {
     return (
-      <SplashScreen
-        hasExistingSave={Boolean(ranch)}
-        existingName={ranch?.rancherName}
-        onStart={handleStartNew}
-        onContinue={handleContinue}
-      />
+      <>
+        <SplashScreen
+          hasExistingSave={Boolean(ranch)}
+          existingName={ranch?.rancherName}
+          onStart={(name, gender) => handleStartNew(name, gender)}
+          onCustomize={(name, gender) => setSplashCreator({ name, gender })}
+          onContinue={handleContinue}
+        />
+        {splashCreator && (
+          <CharacterCreatorModal
+            initialName={splashCreator.name}
+            initialAvatar={createDefaultAvatar(splashCreator.gender)}
+            confirmLabel="Начать игру!"
+            onSave={(name, avatar) => handleStartNew(name.trim() || 'Ковбой', avatar.gender, avatar)}
+            onClose={() => setSplashCreator(null)}
+          />
+        )}
+      </>
     );
   }
 
@@ -968,6 +1024,7 @@ export function App() {
         onTileClick={handleTileClick}
         onCollectLoot={handleCollectLoot}
         onCancelPlacement={() => { setPlacement(null); setActionQueue([]); setContextMenu(null); setRadialMenu(null); setQuickSeedPlotId(null); }}
+        onOpenExpand={() => setModal({ type: 'landOffice', initialTab: 'expand' })}
       />
 
       {!assetsReady && (
@@ -1106,7 +1163,7 @@ export function App() {
         onOpenTrading={() => setModal({ type: 'trading' })}
         onOpenPoker={() => setModal({ type: 'poker' })}
         onOpenTrain={() => setModal({ type: 'train' })}
-        onSwitchLocation={handleSwitchLocation}
+        onOpenLocationMap={() => setModal({ type: 'locationMap' })}
         onToggleSeason={() =>
           mutateRanch((s, bus) => {
             s.season = s.season === 'winter' ? 'summer' : 'winter';
@@ -1139,6 +1196,7 @@ export function App() {
           canvasRef.current?.centerCamera();
         }}
         onInvite={() => setModal({ type: 'invite' })}
+        onOpenCharacterCreator={() => setModal({ type: 'characterCreator' })}
       />
 
       {placement && (
@@ -1534,6 +1592,7 @@ export function App() {
             });
             setModal(null);
           }}
+          onTravel={handleSwitchLocation}
         />
       )}
 
@@ -1685,6 +1744,8 @@ export function App() {
             s.seederActive = !s.seederActive;
             bus.onToast(s.seederActive ? 'Сеялка 2×2 включена!' : 'Сеялка выключена', 'info');
           })}
+          onEatMeal={(mealId) => handleUseMeal(mealId, 1)}
+          onUsePotion={handleUsePotion}
         />
       )}
 
@@ -1724,6 +1785,26 @@ export function App() {
             })
           }
           onBuyOutfit={handleBuyOutfit}
+          onOpenCharacterCreator={() => setModal({ type: 'characterCreator' })}
+        />
+      )}
+
+      {modal?.type === 'characterCreator' && (
+        <CharacterCreatorModal
+          initialName={ranch.rancherName}
+          initialAvatar={ranch.avatar ?? createDefaultAvatar(ranch.avatarGender)}
+          confirmLabel="Сохранить образ"
+          onSave={(name, avatar) => {
+            mutateRanch((s, bus) => {
+              s.rancherName = name.trim() || s.rancherName;
+              s.avatar = avatar;
+              s.avatarGender = avatar.gender;
+              bus.onSound('levelUp');
+              bus.onToast('Новый образ персонажа сохранён!', 'gold');
+            });
+            setModal(null);
+          }}
+          onClose={() => setModal(null)}
         />
       )}
 
@@ -1779,6 +1860,409 @@ export function App() {
           />
         );
       })()}
+
+      {modal?.type === 'locationMap' && (
+        <LocationMapModal
+          ranch={ranch}
+          onClose={() => setModal(null)}
+          onTravel={handleSwitchLocation}
+        />
+      )}
+
+      {modal?.type === 'postOffice' && (
+        <PostOfficeModal
+          ranch={ranch}
+          neighbors={allNeighbors}
+          onClose={() => setModal(null)}
+          onClaimGift={(giftId) =>
+            mutateRanch((s, bus) => {
+              const idx = s.pendingGifts.findIndex((g) => g.id === giftId);
+              if (idx === -1) return;
+              const [g] = s.pendingGifts.splice(idx, 1);
+              if (g.itemKind === 'material' && g.itemId) s.materials[g.itemId] = (s.materials[g.itemId] ?? 0) + g.amount;
+              else if (g.itemKind === 'food') s.resources.food += g.amount;
+              else if (g.itemKind === 'wood') s.resources.wood += g.amount;
+              else if (g.itemKind === 'energy') s.resources.energy = Math.min(s.resources.maxEnergy + 20, s.resources.energy + g.amount);
+              else if (g.itemKind === 'coin') s.resources.coins += g.amount;
+              else if (g.itemKind === 'collection' && g.itemId) s.collections[g.itemId] = (s.collections[g.itemId] ?? 0) + g.amount;
+              bus.onSound('coin');
+              bus.onToast(`Подарок принят: ${g.label}!`, 'green');
+            })
+          }
+          onClaimAllGifts={() =>
+            mutateRanch((s, bus) => {
+              const count = s.pendingGifts.length;
+              if (count === 0) return;
+              for (const g of s.pendingGifts) {
+                if (g.itemKind === 'material' && g.itemId) s.materials[g.itemId] = (s.materials[g.itemId] ?? 0) + g.amount;
+                else if (g.itemKind === 'food') s.resources.food += g.amount;
+                else if (g.itemKind === 'wood') s.resources.wood += g.amount;
+                else if (g.itemKind === 'energy') s.resources.energy = Math.min(s.resources.maxEnergy + 20, s.resources.energy + g.amount);
+                else if (g.itemKind === 'coin') s.resources.coins += g.amount;
+                else if (g.itemKind === 'collection' && g.itemId) s.collections[g.itemId] = (s.collections[g.itemId] ?? 0) + g.amount;
+              }
+              s.pendingGifts = [];
+              bus.onSound('levelUp');
+              bus.onToast(`Принято всех подарков: ${count}!`, 'gold');
+            })
+          }
+          onSendGiftToMany={(uids, itemKind, itemId, label) => {
+            mutateRanch((s, bus) => {
+              const stamps = s.stamps ?? 5;
+              const sent = Math.min(uids.length, stamps);
+              if (sent < 1) {
+                bus.onToast('Не хватает почтовых марок!', 'danger');
+                return;
+              }
+              s.stamps = stamps - sent;
+              s.resources.reputation += sent;
+              s.resources.coins += sent * 40;
+              addStat(s, 'coinsEarned', sent * 40);
+              grantXp(s, sent * 10, bus);
+              bus.onSound('coin');
+              bus.onToast(`Отправлено посылок: ${sent} («${label}»)! +${sent * 40} монет, +${sent} репутация!`, 'gold');
+            });
+            if (isCloudConfigured && ranch) {
+              for (const targetUid of uids) {
+                if (targetUid.startsWith('npc_')) continue;
+                sendFriendInboxAction(targetUid, ranch.uid, ranch.rancherName, 'gift', {
+                  itemKind,
+                  itemId,
+                  amount: itemKind === 'energy' ? 3 : itemKind === 'food' ? 15 : 1,
+                  label,
+                });
+              }
+            }
+          }}
+          onRequestStamps={() =>
+            mutateRanch((s, bus) => {
+              s.stamps = (s.stamps ?? 0) + 3;
+              bus.onSound('xp');
+              bus.onToast('Соседи прислали +3 почтовые марки!', 'green');
+            })
+          }
+        />
+      )}
+
+      {modal?.type === 'landOffice' && (
+        <LandOfficeModal
+          ranch={ranch}
+          initialTab={modal.initialTab ?? 'expand'}
+          onClose={() => setModal(null)}
+          onExpand={() => mutateRanch((s, bus) => expandTerritory(s, bus))}
+          onTravel={handleSwitchLocation}
+        />
+      )}
+
+      {modal?.type === 'sheriff' && (
+        <SheriffModal
+          ranch={ranch}
+          onClose={() => setModal(null)}
+          onUpgradePatrol={() =>
+            mutateRanch((s, bus) => {
+              const lvl = s.sheriffLevel ?? 1;
+              if (lvl >= 3) return;
+              const cost = 400 * lvl;
+              if (s.resources.coins < cost) {
+                bus.onToast('Не хватает монет!', 'danger');
+                return;
+              }
+              s.resources.coins -= cost;
+              s.sheriffLevel = lvl + 1;
+              grantXp(s, 50, bus);
+              bus.onSound('levelUp');
+              bus.onToast(`Патруль шерифа улучшен до ур. ${s.sheriffLevel}!`, 'gold');
+            })
+          }
+          onClaimBounty={(bountyId, target, coins, bucks) =>
+            mutateRanch((s, bus) => {
+              const chased = (s.stats.predatorsChased ?? 0) + (s.banditsDefeated ?? 0);
+              if (chased < target) return;
+              if (!s.claimedBounties) s.claimedBounties = [];
+              if (s.claimedBounties.includes(bountyId)) return;
+              s.claimedBounties.push(bountyId);
+              s.resources.coins += coins;
+              s.resources.bucks += bucks;
+              addStat(s, 'coinsEarned', coins);
+              grantXp(s, 60, bus);
+              bus.onSound('levelUp');
+              bus.onToast(`Награда шерифа: +${coins} монет и +${bucks} баксов!`, 'gold');
+            })
+          }
+        />
+      )}
+
+      {modal?.type === 'zooShop' && (
+        <ZooShopModal
+          ranch={ranch}
+          now={now}
+          onClose={() => setModal(null)}
+          onFeedAll={() =>
+            mutateRanch((s, bus) => {
+              const nowTs = Date.now();
+              let fed = 0;
+              let totalCoins = 0;
+              let totalFood = 0;
+              for (const a of s.entities) {
+                if (a.type !== 'animal') continue;
+                const def = ANIMAL_BY_ID[a.kind];
+                if (!def) continue;
+                if (!(a.needsFeed || nowTs >= (a.readyAt ?? 0))) continue;
+                if (s.resources.energy < 1) break;
+                s.resources.energy -= 1;
+                a.fedCount = (a.fedCount ?? 0) + 1;
+                if (a.fedCount >= def.feedsToAdult) a.stage = 'adult';
+                a.lastFedAt = nowTs;
+                a.needsFeed = false;
+                a.readyAt = nowTs + Math.max(20, Math.round(def.feedSecClassic * SPEED_CONFIG[s.speedMode].timeMult)) * 1000;
+                const coins = Math.round(def.coinYield * 1.2);
+                s.resources.coins += coins;
+                s.resources.food += def.foodYield;
+                totalCoins += coins;
+                totalFood += def.foodYield;
+                addStat(s, 'animalsFed', 1);
+                fed += 1;
+              }
+              if (fed > 0) {
+                addStat(s, 'coinsEarned', totalCoins);
+                grantXp(s, fed * 4, bus);
+                bus.onSound('harvest');
+                bus.onToast(`Покормлено животных: ${fed}! +${totalCoins}🪙, +${totalFood} еды!`, 'green');
+                evaluateQuests(s, bus);
+              } else {
+                bus.onToast('Нужна энергия или все животные сыты!', 'info');
+              }
+            })
+          }
+          onOpenAnimalShop={() => setModal({ type: 'market', tab: 'animals' })}
+        />
+      )}
+
+      {modal?.type === 'sheepFarm' && (
+        <SheepFarmModal
+          ranch={ranch}
+          onClose={() => setModal(null)}
+          onUpgradePen={() =>
+            mutateRanch((s, bus) => {
+              const lvl = s.sheepFarmLevel ?? 1;
+              if (lvl >= 3) return;
+              const cost = 550 * lvl;
+              if (s.resources.coins < cost) {
+                bus.onToast('Не хватает монет!', 'danger');
+                return;
+              }
+              s.resources.coins -= cost;
+              s.sheepFarmLevel = lvl + 1;
+              grantXp(s, 45, bus);
+              bus.onSound('buildComplete');
+              bus.onToast(`Овчарня расширена до ур. ${s.sheepFarmLevel}!`, 'gold');
+            })
+          }
+          onShearAll={() =>
+            mutateRanch((s, bus) => {
+              if (s.resources.energy < 2) {
+                bus.onToast('Нужно 2⚡ энергии!', 'danger');
+                return;
+              }
+              s.resources.energy -= 2;
+              const lvl = s.sheepFarmLevel ?? 1;
+              const sheepCount = s.entities.filter((e) => e.type === 'animal' && e.kind === 'sheep').length;
+              const coins = Math.max(1, sheepCount) * 45 + lvl * 35;
+              s.resources.coins += coins;
+              s.resources.food += 6 * lvl;
+              addStat(s, 'coinsEarned', coins);
+              addStat(s, 'animalsFed', Math.max(1, sheepCount));
+              grantXp(s, 22 * lvl, bus);
+              bus.onSound('sheep');
+              bus.onToast(`Стрижка завершена! +${coins} монет, +${6 * lvl} еды!`, 'green');
+              evaluateQuests(s, bus);
+            })
+          }
+        />
+      )}
+
+      {modal?.type === 'greenhouse' && (
+        <GreenhouseModal
+          ranch={ranch}
+          now={now}
+          onClose={() => setModal(null)}
+          onUpgrade={() =>
+            mutateRanch((s, bus) => {
+              const lvl = s.greenhouseLevel ?? 1;
+              if (lvl >= 3) return;
+              const cost = 650 * lvl;
+              if (s.resources.coins < cost) {
+                bus.onToast('Не хватает монет!', 'danger');
+                return;
+              }
+              s.resources.coins -= cost;
+              s.greenhouseLevel = lvl + 1;
+              grantXp(s, 55, bus);
+              bus.onSound('buildComplete');
+              bus.onToast(`Теплица улучшена до ур. ${s.greenhouseLevel}!`, 'gold');
+            })
+          }
+          onPlantSlot={(slotIdx, cropId) =>
+            mutateRanch((s, bus) => {
+              const crop = CROP_BY_ID[cropId];
+              if (!crop || s.resources.coins < crop.seedCost) return;
+              if (!s.greenhouseSlots) {
+                s.greenhouseSlots = [
+                  { cropId: null, plantedAt: 0 },
+                  { cropId: null, plantedAt: 0 },
+                  { cropId: null, plantedAt: 0 },
+                  { cropId: null, plantedAt: 0 },
+                ];
+              }
+              if (s.greenhouseSlots[slotIdx]?.cropId) return;
+              s.resources.coins -= crop.seedCost;
+              s.greenhouseSlots[slotIdx] = { cropId, plantedAt: Date.now() };
+              addStat(s, 'cropsPlanted', 1);
+              grantXp(s, 4, bus);
+              bus.onSound('plant');
+              bus.onToast(`В теплице посажено: ${crop.name}!`, 'green');
+            })
+          }
+          onHarvestSlot={(slotIdx) =>
+            mutateRanch((s, bus) => {
+              const slot = s.greenhouseSlots?.[slotIdx];
+              if (!slot?.cropId) return;
+              const crop = CROP_BY_ID[slot.cropId];
+              if (!crop) return;
+              s.greenhouseSlots![slotIdx] = { cropId: null, plantedAt: 0 };
+              s.resources.coins += crop.coinYield;
+              s.resources.food += crop.foodYield;
+              s.inventory[`crop_${crop.id}`] = (s.inventory[`crop_${crop.id}`] ?? 0) + 1;
+              addStat(s, 'harvests', 1);
+              addStat(s, 'coinsEarned', crop.coinYield);
+              grantXp(s, crop.xpYield + 4, bus);
+              bus.onSound('harvest');
+              bus.onToast(`Собрано в теплице: ${crop.name}! +${crop.coinYield}🪙, +${crop.foodYield} еды!`, 'gold');
+              evaluateQuests(s, bus);
+            })
+          }
+        />
+      )}
+
+      {modal?.type === 'shed' && (
+        <ShedModal
+          ranch={ranch}
+          title={modal.title}
+          onClose={() => setModal(null)}
+          onCraftMaterial={(matId, woodCost, coinCost) =>
+            mutateRanch((s, bus) => {
+              const mat = MATERIAL_BY_ID[matId];
+              if (!mat) return;
+              if (s.resources.wood < woodCost || s.resources.coins < coinCost) {
+                bus.onToast('Не хватает дров или монет!', 'danger');
+                return;
+              }
+              s.resources.wood -= woodCost;
+              s.resources.coins -= coinCost;
+              s.materials[matId] = (s.materials[matId] ?? 0) + 1;
+              grantXp(s, 14, bus);
+              bus.onSound('hammer');
+              bus.onToast(`Смастерено: ${mat.name} ×1!`, 'green');
+            })
+          }
+          onOpenStorage={() => setModal({ type: 'storage', tab: 'storage' })}
+        />
+      )}
+
+      {modal?.type === 'rangerLodge' && (
+        <RangerLodgeModal
+          ranch={ranch}
+          now={now}
+          onClose={() => setModal(null)}
+          onSetTrap={(animalId, foodCost, woodCost, waitSec) =>
+            mutateRanch((s, bus) => {
+              if (s.trapActive) return;
+              if (s.resources.food < foodCost || s.resources.wood < woodCost) {
+                bus.onToast('Не хватает еды или дров для приманки!', 'danger');
+                return;
+              }
+              s.resources.food -= foodCost;
+              s.resources.wood -= woodCost;
+              s.trapActive = { animalId, readyAt: Date.now() + waitSec * 1000 };
+              bus.onSound('click');
+              bus.onToast(`Ловушка заряжена! Зверь придёт через ${waitSec} с.`, 'green');
+            })
+          }
+          onClaimTrap={() =>
+            mutateRanch((s, bus) => {
+              if (!s.trapActive || Date.now() < s.trapActive.readyAt) return;
+              const aid = s.trapActive.animalId;
+              s.trapActive = null;
+              s.trapTamedCount = (s.trapTamedCount ?? 0) + 1;
+              if (aid === 'fox') { s.materials.nails = (s.materials.nails ?? 0) + 2; s.resources.coins += 120; }
+              else if (aid === 'boar_wild') { s.materials.planks = (s.materials.planks ?? 0) + 2; s.resources.coins += 180; }
+              else if (aid === 'deer') { s.materials.shingles = (s.materials.shingles ?? 0) + 2; s.resources.coins += 260; }
+              else { s.materials.bricks = (s.materials.bricks ?? 0) + 2; s.resources.bucks += 1; }
+              grantXp(s, 45, bus);
+              bus.onSound('levelUp');
+              bus.onToast('Зверь приручен! Стройматериалы добавлены на склад!', 'gold');
+            })
+          }
+        />
+      )}
+
+      {modal?.type === 'santaHouse' && (
+        <SantaHouseModal
+          ranch={ranch}
+          onClose={() => setModal(null)}
+          onHangStocking={() =>
+            mutateRanch((s, bus) => {
+              if (s.resources.coins < 150) {
+                bus.onToast('Нужно 150 монет!', 'danger');
+                return;
+              }
+              s.resources.coins -= 150;
+              const next = (s.santaStockings ?? 0) + 1;
+              if (next >= 5) {
+                s.santaStockings = 0;
+                s.resources.bucks += 2;
+                s.resources.coins += 600;
+                addStat(s, 'coinsEarned', 600);
+                grantXp(s, 95, bus);
+                bus.onSound('levelUp');
+                bus.onToast('Все 5 новогодних носочков заполнены! +2 агробакса и +600 монет!', 'gold');
+              } else {
+                s.santaStockings = next;
+                grantXp(s, 20, bus);
+                bus.onSound('xp');
+                bus.onToast(`Носочек повешен (${next}/5)!`, 'green');
+              }
+            })
+          }
+          onCraftWinterGift={(giftId, foodCost, coinCost) =>
+            mutateRanch((s, bus) => {
+              if (s.resources.food < foodCost || s.resources.coins < coinCost) {
+                bus.onToast('Не хватает еды или монет!', 'danger');
+                return;
+              }
+              s.resources.food -= foodCost;
+              s.resources.coins -= coinCost;
+              if (giftId === 'reindeer_feed') {
+                s.resources.energy = Math.min(s.resources.maxEnergy + 20, s.resources.energy + 2);
+                grantXp(s, 35, bus);
+                bus.onToast('Корм для оленя готов: +2⚡ и +35 XP!', 'green');
+              } else if (giftId === 'xmas_gift') {
+                const m1 = maybeDropMaterial(7, 7, 1.0);
+                const m2 = maybeDropMaterial(7, 7, 1.0);
+                if (m1?.itemId) s.materials[m1.itemId] = (s.materials[m1.itemId] ?? 0) + 1;
+                if (m2?.itemId) s.materials[m2.itemId] = (s.materials[m2.itemId] ?? 0) + 1;
+                grantXp(s, 60, bus);
+                bus.onToast('Новогодний подарок: +2 стройматериала и +60 XP!', 'gold');
+              } else {
+                if ((s.santaStockings ?? 0) % 2 === 0) s.resources.bucks += 1;
+                grantXp(s, 45, bus);
+                bus.onToast('Волшебный снежок создан: +45 XP!', 'gold');
+              }
+              bus.onSound('levelUp');
+            })
+          }
+        />
+      )}
 
       {modal?.type === 'invite' && (
         <InviteNeighborModal

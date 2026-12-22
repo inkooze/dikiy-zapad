@@ -14,10 +14,12 @@ import {
   getDocs,
   setDoc,
 } from 'firebase/firestore';
+import { createStarterRanch } from '../game/worldGen';
 import type { GiftItem, NeighborProfile, RanchState } from '../game/types';
 import { auth, db, isCloudConfigured } from './config';
 
-const LOCAL_SAVE_KEY = 'dikiy_zapad_save_v4';
+const LOCAL_SAVE_KEY = 'dikiy_zapad_save_v5';
+const LEGACY_V4_KEY = 'dikiy_zapad_save_v4';
 const LEGACY_SAVE_KEY = 'dikiy_zapad_save_v3';
 
 export function migrateStateDefaults(s: RanchState): RanchState {
@@ -32,16 +34,46 @@ export function migrateStateDefaults(s: RanchState): RanchState {
   if (!s.buildingSkins) s.buildingSkins = {};
   if (s.animationsEnabled === undefined) s.animationsEnabled = true;
   if (!s.wishlist) s.wishlist = [];
+  if (s.stamps === undefined) s.stamps = 5;
+  if (!s.shedLevel) s.shedLevel = 1;
+  if (!s.sheepFarmLevel) s.sheepFarmLevel = 1;
+  if (!s.greenhouseLevel) s.greenhouseLevel = 1;
+  if (!s.greenhouseSlots) s.greenhouseSlots = [
+    { cropId: null, plantedAt: 0 },
+    { cropId: null, plantedAt: 0 },
+    { cropId: null, plantedAt: 0 },
+    { cropId: null, plantedAt: 0 },
+  ];
+  if (!s.sheriffLevel) s.sheriffLevel = 1;
+  if (!s.claimedBounties) s.claimedBounties = [];
+  if (s.trapTamedCount === undefined) s.trapTamedCount = 0;
+  if (s.santaStockings === undefined) s.santaStockings = 0;
+  if (s.butterfliesCaught === undefined) s.butterfliesCaught = 0;
+  if (s.banditsDefeated === undefined) s.banditsDefeated = 0;
   return s;
 }
 
 export function loadLocalSave(): RanchState | null {
   try {
-    const raw = localStorage.getItem(LOCAL_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as RanchState;
-    if (!parsed || !parsed.entities || !parsed.resources) return null;
-    return migrateStateDefaults(parsed);
+    const rawV5 = localStorage.getItem(LOCAL_SAVE_KEY);
+    if (rawV5) {
+      const parsed = JSON.parse(rawV5) as RanchState;
+      if (parsed && parsed.entities && parsed.resources) return migrateStateDefaults(parsed);
+    }
+    // Migrate v4/v3 player progress cleanly onto fresh spotless v5 starter layout (with Вокзал/Депо & clean orchard!)
+    const rawOld = localStorage.getItem(LEGACY_V4_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+    if (!rawOld) return null;
+    const old = JSON.parse(rawOld) as RanchState;
+    if (!old || !old.resources) return null;
+    const fresh = createStarterRanch(old.uid || `ranch_${Date.now().toString(36)}`, old.rancherName || 'Роман', old.avatarGender || 'cowboy');
+    fresh.resources = { ...fresh.resources, ...old.resources, energy: Math.max(old.resources.energy, 25) };
+    fresh.inventory = { ...fresh.inventory, ...(old.inventory ?? {}) };
+    fresh.materials = { ...fresh.materials, ...(old.materials ?? {}) };
+    fresh.collections = { ...fresh.collections, ...(old.collections ?? {}) };
+    fresh.quests = { ...fresh.quests, ...(old.quests ?? {}) };
+    fresh.stats = { ...fresh.stats, ...(old.stats ?? {}) };
+    saveLocalSave(fresh);
+    return migrateStateDefaults(fresh);
   } catch {
     return null;
   }

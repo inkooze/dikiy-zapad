@@ -7,6 +7,7 @@ interface AtelierModalProps {
   onClose: () => void;
   onHireRole: (roleId: string) => void;
   onBuyOutfit: (outfitId: string) => void;
+  onOpenCharacterCreator?: () => void;
 }
 
 export const AtelierModal: React.FC<AtelierModalProps> = ({
@@ -14,6 +15,7 @@ export const AtelierModal: React.FC<AtelierModalProps> = ({
   onClose,
   onHireRole,
   onBuyOutfit,
+  onOpenCharacterCreator,
 }) => {
   const staff = ranch.atelierStaff ?? {};
   const unlocked = ranch.unlockedOutfits ?? ['cowboy_classic', 'cowgirl_classic'];
@@ -29,6 +31,17 @@ export const AtelierModal: React.FC<AtelierModalProps> = ({
           </button>
         </div>
         <div className="modal-body sq-shop-scroll">
+          {onOpenCharacterCreator && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, padding: '8px 12px', background: '#f5e6c4', border: '2px solid #9d7441', borderRadius: 8 }}>
+              <div>
+                <div style={{ fontWeight: 900, color: '#4d2b10', fontSize: 14 }}>Редактор внешности персонажа</div>
+                <div style={{ fontSize: 11.5, color: '#6b4722' }}>Причёска, шляпа, лицо, глаза, усы, борода, верх, низ и обувь</div>
+              </div>
+              <button className="btn-green" style={{ padding: '7px 14px', fontSize: 13 }} onClick={onOpenCharacterCreator}>
+                Изменить внешность
+              </button>
+            </div>
+          )}
           <div style={{ textAlign: 'center', fontWeight: 900, marginBottom: 10, color: '#4d2b10' }}>
             Наймите специалистов на должности (усиливают ферму навсегда!):
           </div>

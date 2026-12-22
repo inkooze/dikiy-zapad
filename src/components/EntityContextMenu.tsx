@@ -133,7 +133,10 @@ export const QuickSeedBar: React.FC<QuickSeedBarProps> = ({
   onOpenMarket,
   onClose,
 }) => {
-  const affordable = CROPS.filter((c) => ranch.resources.level >= c.levelReq).slice(0, 8);
+  const isCellar = (ranch.activeLocation ?? 'main') === 'cellar';
+  const affordable = isCellar
+    ? CROPS.filter((c) => c.id.startsWith('mush_') && ranch.resources.level >= c.levelReq)
+    : CROPS.filter((c) => !c.id.startsWith('mush_') && ranch.resources.level >= c.levelReq).slice(0, 8);
   return (
     <div className="sq-quick-seed-bar">
       {affordable.map((c) => (

@@ -5,6 +5,7 @@ interface SplashScreenProps {
   hasExistingSave: boolean;
   existingName?: string;
   onStart: (name: string, gender: AvatarGender) => void;
+  onCustomize?: (name: string, gender: AvatarGender) => void;
   onContinue: () => void;
 }
 
@@ -12,6 +13,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   hasExistingSave,
   existingName,
   onStart,
+  onCustomize,
   onContinue,
 }) => {
   const [name, setName] = useState(existingName || 'Роман');
@@ -80,6 +82,16 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             <button type="submit" className="btn-green" style={{ fontSize: 16, padding: '8px 24px' }}>
               Играть!
             </button>
+            {onCustomize && (
+              <button
+                type="button"
+                className="btn-blue"
+                style={{ fontSize: 13, padding: '7px 12px' }}
+                onClick={() => onCustomize(name.trim() || 'Ковбой', gender)}
+              >
+                Настроить образ
+              </button>
+            )}
             {hasExistingSave && (
               <button type="button" className="btn-wood" style={{ padding: '6px 10px', fontSize: 12 }} onClick={() => setShowNew(false)}>
                 Назад

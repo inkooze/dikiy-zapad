@@ -14,7 +14,7 @@ interface RightSidebarProps {
   onOpenTrading: () => void;
   onOpenPoker: () => void;
   onOpenTrain: () => void;
-  onSwitchLocation: (loc: LocationId) => void;
+  onOpenLocationMap: () => void;
   onToggleSeason: () => void;
   onToggleMute: () => void;
   onToggleAnimations: () => void;
@@ -36,7 +36,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   onOpenTrading,
   onOpenPoker,
   onOpenTrain,
-  onSwitchLocation,
+  onOpenLocationMap,
   onToggleSeason,
   onToggleMute,
   onToggleAnimations,
@@ -84,14 +84,14 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
         {/* Multi-location World Map button: all 6 classic locations! */}
         <button
           className="sq-framed-side-btn"
-          onClick={() => onSwitchLocation(activeLoc === 'main' ? 'north' : 'main')}
-          title="Карта локаций (Долина бабочек, Подземелье, Лес, Пригород, Северные Земли)"
+          onClick={onOpenLocationMap}
+          title="Карта локаций (Основное ранчо, Долина бабочек, Подвал, Дремучий лес, Пригород, Северные Земли)"
         >
           <img
-            src={activeLoc === 'main' ? '/assets/vk/bldg_santahouse.png' : '/assets/icons/bldg_ambar.png'}
-            alt="Локация"
+            src={activeLoc === 'north' ? '/assets/vk/bldg_santahouse.png' : activeLoc === 'cellar' ? '/assets/vk/mush_glow.png' : activeLoc === 'butterflies' ? '/assets/orig/butterfly_pink.png' : activeLoc === 'forest' ? '/assets/vk/bldg_ranger.png' : '/assets/icons/bldg_ambar.png'}
+            alt="Карта"
           />
-          <span className="sq-framed-side-label">{activeLoc === 'main' ? 'Север' : 'Ранчо'}</span>
+          <span className="sq-framed-side-label">Карта</span>
         </button>
       </div>
 
@@ -191,28 +191,28 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
             className={`pad-btn ${toolMode === 'cursor' ? 'active' : ''}`}
             onClick={() => { onSetToolMode('cursor'); setToolsOpen(false); }}
             title="Действие (курсор)"
-            style={{ padding: 2 }}
+            style={{ padding: 0, overflow: 'hidden' }}
           >
-            <img src="/assets/ui/ui_cursor.png" alt="Курсор" style={{ width: 38, height: 38, objectFit: 'contain' }} />
+            <img src="/assets/ui/ui_cursor.png" alt="Курсор" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6 }} />
           </button>
           <button
             className={`pad-btn ${toolMode !== 'cursor' ? 'active' : ''}`}
             onClick={() => { setDrawerOpen(false); setToolsOpen((o) => !o); }}
             title="Инструменты (переместить, повернуть, в сарай, продать)"
-            style={{ padding: 2 }}
+            style={{ padding: 0, overflow: 'hidden' }}
           >
-            <img src="/assets/ui/ui_cross.png" alt="Инструменты" style={{ width: 38, height: 38, objectFit: 'contain' }} />
+            <img src="/assets/ui/ui_cross.png" alt="Инструменты" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6 }} />
           </button>
-          <button className="pad-btn" onClick={onOpenMarket} title="Магазин" style={{ padding: 2 }}>
-            <img src="/assets/ui/ui_shop.png" alt="Магазин" style={{ width: 38, height: 38, objectFit: 'contain' }} />
+          <button className="pad-btn" onClick={onOpenMarket} title="Магазин" style={{ padding: 0, overflow: 'hidden' }}>
+            <img src="/assets/ui/ui_shop.png" alt="Магазин" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6 }} />
           </button>
           <button
             className="pad-btn"
             onClick={() => onOpenStorage(giftCount > 0 ? 'gifts' : 'collections')}
             title="Склад, Коллекции и Подарки"
-            style={{ padding: 2 }}
+            style={{ padding: 0, overflow: 'hidden' }}
           >
-            <img src="/assets/ui/ui_storage.png" alt="Склад" style={{ width: 38, height: 38, objectFit: 'contain' }} />
+            <img src="/assets/ui/ui_storage.png" alt="Склад" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 6 }} />
             {giftCount > 0 && <span className="badge-dot">{giftCount}</span>}
           </button>
         </div>

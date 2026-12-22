@@ -10,7 +10,8 @@ export type EntityType =
   | 'animal'
   | 'building'
   | 'decoration'
-  | 'predator';
+  | 'predator'
+  | 'butterfly';
 
 export interface Resources {
   coins: number;
@@ -71,7 +72,47 @@ export interface WorldEntity {
   statueTier?: 'bronze' | 'silver' | 'gold';
 }
 
-export type LocationId = 'main' | 'north';
+export type LocationId = 'main' | 'butterflies' | 'cellar' | 'forest' | 'suburb' | 'north';
+
+export interface AvatarAppearance {
+  gender: AvatarGender;
+  skinTone: string;
+  faceShape: 'round' | 'oval' | 'square';
+  hairStyle:
+    | 'short_parted'
+    | 'spiky'
+    | 'tousled'
+    | 'bangs'
+    | 'braid'
+    | 'pigtails'
+    | 'bob'
+    | 'ponytail'
+    | 'slick'
+    | 'wavy';
+  hairColor: string;
+  hat:
+    | 'none'
+    | 'cowboy'
+    | 'sheriff'
+    | 'masha_blue'
+    | 'straw'
+    | 'safari'
+    | 'ushanka'
+    | 'bandana'
+    | 'aviator';
+  eyes: 'classic' | 'big' | 'happy' | 'sharp' | 'wink' | 'sleepy';
+  eyeColor: string;
+  brows: 'classic' | 'thick' | 'arched' | 'cheerful' | 'serious';
+  nose: 'button' | 'classic' | 'rounded' | 'sharp';
+  mouth: 'grin' | 'smile' | 'smirk' | 'laugh' | 'calm' | 'surprised';
+  ears: 'classic' | 'small' | 'earrings';
+  facialHair: 'none' | 'mustache' | 'handlebar' | 'goatee' | 'beard' | 'stubble';
+  top: 'plaid' | 'cowboy_vest' | 'pink_bodice' | 'overalls' | 'safari' | 'sheriff_coat' | 'winter_fur';
+  topColor: string;
+  bottom: 'jeans' | 'chaps' | 'skirt' | 'overalls_pants' | 'khaki' | 'winter_pants';
+  bottomColor: string;
+  shoes: 'cowboy_boots' | 'black_boots' | 'clogs' | 'laced' | 'fur_boots';
+}
 
 export interface SavedLocation {
   mapSize: number;
@@ -241,6 +282,20 @@ export interface RanchState {
   seederOwned?: boolean;
   seederActive?: boolean;
   wishlist?: string[];
+  // v5 Character Customizer, Building Interiors & 6-Location World
+  avatar?: AvatarAppearance;
+  stamps?: number;
+  shedLevel?: number;
+  sheepFarmLevel?: number;
+  greenhouseLevel?: number;
+  greenhouseSlots?: Array<{ cropId: string | null; plantedAt: number }>;
+  sheriffLevel?: number;
+  claimedBounties?: string[];
+  trapActive?: { animalId: string; readyAt: number } | null;
+  trapTamedCount?: number;
+  santaStockings?: number;
+  butterfliesCaught?: number;
+  banditsDefeated?: number;
   updatedAt: number;
 }
 
@@ -344,7 +399,26 @@ export interface BuildingDef {
   sprite: string;
   perkText: string;
   icon?: string;
-  opensModal?: 'shooting' | 'fishing' | 'poker' | 'trading' | 'neighbors' | 'storage' | 'ranch' | 'atelier' | 'academy' | 'workshop';
+  opensModal?:
+    | 'shooting'
+    | 'fishing'
+    | 'poker'
+    | 'trading'
+    | 'neighbors'
+    | 'storage'
+    | 'ranch'
+    | 'atelier'
+    | 'academy'
+    | 'workshop'
+    | 'santa'
+    | 'land'
+    | 'sheriff'
+    | 'zoo'
+    | 'sheepfarm'
+    | 'greenhouse'
+    | 'shed'
+    | 'ranger'
+    | 'train';
 }
 
 export interface DecorationDef {
