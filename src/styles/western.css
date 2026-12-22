@@ -1583,13 +1583,13 @@ html, body, #root {
   border: none;
   padding: 0;
   cursor: pointer;
-  width: 26px;
+  width: 28px;
   height: 26px;
   border-radius: 4px;
-  overflow: hidden;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
 }
-.sq-floppy-btn img { width: 100%; height: 100%; object-fit: cover; }
+.sq-floppy-btn img { width: 100%; height: 100%; object-fit: contain; }
 .sq-floppy-btn:hover { transform: scale(1.08); }
 
 .sq-boost-shelf {
@@ -1674,41 +1674,39 @@ html, body, #root {
   margin-top: 1px;
 }
 
-/* Authentic 2x4 Metallic Settings Drawer (ui_help/008.jpg) */
+/* Authentic 2x4 Metallic Settings Drawer (ui_help/008.jpg) — never overlaps right sidebar! */
 .sq-settings-drawer {
-  grid-template-columns: repeat(2, 36px);
-  gap: 3px;
-  padding: 5px;
+  position: fixed;
+  right: 122px;
+  bottom: 14px;
+  z-index: 95;
+  display: grid;
+  grid-template-columns: repeat(2, 34px);
+  gap: 4px;
+  padding: 6px;
   border-radius: 9px;
-  background: linear-gradient(180deg, #5e6368 0%, #3d4145 100%);
-  border: 2px solid #222528;
+  background: linear-gradient(180deg, #5c6166 0%, #3a3e42 100%);
+  border: 2px solid #1e2124;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
 }
 .sq-drawer-img-btn {
-  width: 36px;
+  width: 34px;
   height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
+  padding: 2px;
+  border: 1.5px solid #232629;
+  border-radius: 5px;
   overflow: hidden;
-  background: transparent;
+  background: linear-gradient(180deg, #4b5055 0%, #32363a 100%);
   cursor: pointer;
   transition: transform 0.08s, filter 0.12s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
-.sq-drawer-img-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sq-drawer-img-btn:hover { filter: brightness(1.18); transform: scale(1.04); }
-.sq-drawer-img-btn.off { opacity: 0.5; filter: grayscale(0.6); }
+.sq-drawer-img-btn img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 3px; }
+.sq-drawer-img-btn:hover { filter: brightness(1.18); transform: scale(1.06); }
+.sq-drawer-img-btn.off { opacity: 0.48; filter: grayscale(0.65); }
 .sq-drawer-img-btn.active { box-shadow: 0 0 0 2px #ffd449 inset; }
-.sq-drawer-wide-btn {
-  padding: 3px 2px;
-  border-radius: 4px;
-  border: 1.5px solid #202326;
-  background: linear-gradient(180deg, #6f757c 0%, #44494e 100%);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 900;
-  cursor: pointer;
-}
-.sq-drawer-wide-btn:hover { filter: brightness(1.15); }
 
 /* Authentic Bottom Neighbor Dock (ui_help/008.jpg!) */
 .sq-neighbor-dock {

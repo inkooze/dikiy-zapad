@@ -371,7 +371,7 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'zemlya', name: 'Земельное управление', shortDesc: 'Помогает расширять границы ранчо!', levelReq: 5, coinCost: 1100, woodCost: 22, sizeW: 2, sizeH: 2, hitsRequired: 5, materialsRequired: { bricks: 2, planks: 2, nails: 2 }, dailyIncome: { coins: 350, xp: 46 }, incomeSecClassic: 2400, sprite: 'vk/bldg_zemlya', icon: '/assets/icons/bldg_zemlya.png', perkText: 'Оформление новых земель' },
   { id: 'ranch', name: 'Ранчо', shortDesc: 'Достижения, справочники ×2/×3 и задания!', levelReq: 6, coinCost: 1250, woodCost: 26, sizeW: 3, sizeH: 3, hitsRequired: 5, materialsRequired: { planks: 3, bricks: 2, glass: 2 }, dailyIncome: { coins: 430, xp: 52, food: 18 }, incomeSecClassic: 2400, sprite: 'bldg_ranch', icon: '/assets/orig/bldg_ranch.png', perkText: 'Хаб ранчо и справочники ×2/×3', opensModal: 'ranch' },
   { id: 'witch', name: 'Дом Ведьмы', shortDesc: 'Зелья, костюмы и мистика!', levelReq: 6, coinCost: 1400, woodCost: 30, sizeW: 3, sizeH: 3, hitsRequired: 5, materialsRequired: { bricks: 2, glass: 2, shingles: 2 }, dailyIncome: { coins: 480, xp: 60 }, incomeSecClassic: 2400, sprite: 'bldg_witch', icon: '/assets/orig/bldg_witch.png', perkText: 'Приносит редкие зелья и опыт' },
-  { id: 'santahouse', name: 'Дом Деда Мороза', shortDesc: 'Волшебная Лапландия с подарками!', levelReq: 4, coinCost: 1100, woodCost: 26, sizeW: 3, sizeH: 3, hitsRequired: 5, materialsRequired: { planks: 3, glass: 2, shingles: 2 }, dailyIncome: { coins: 450, xp: 65, food: 20 }, incomeSecClassic: 2400, sprite: 'bldg_santahouse', icon: '/assets/orig/bldg_santahouse.png', perkText: 'Зимний праздник круглый год!' },
+  { id: 'santahouse', name: 'Дом Деда Мороза', shortDesc: 'Волшебная Лапландия с подарками!', levelReq: 4, coinCost: 1100, woodCost: 26, sizeW: 3, sizeH: 3, hitsRequired: 5, materialsRequired: { planks: 3, glass: 2, shingles: 2 }, dailyIncome: { coins: 450, xp: 65, food: 20 }, incomeSecClassic: 2400, sprite: 'vk/bldg_santahouse', icon: '/assets/vk/bldg_santahouse.png', perkText: 'Зимний праздник круглый год!', opensModal: 'santa' },
 ];
 
 export const BUILDING_BY_ID = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
@@ -381,8 +381,8 @@ export const PREDATORS: PredatorDef[] = [
   { id: 'snake', name: 'Змея', hp: 3, dangerRadius: 3.2, extraEnergy: 2, coinReward: 70, xpReward: 18, foodReward: 4, sprite: 'vk/pred_mole', trigger: 'уборка территории', collectionId: 'hunter' },
   { id: 'mole', name: 'Крот', hp: 4, dangerRadius: 3.2, extraEnergy: 2, coinReward: 85, xpReward: 20, foodReward: 5, sprite: 'vk/pred_mole', trigger: 'сбор урожая', collectionId: 'hunter' },
   { id: 'boar', name: 'Кабан', hp: 5, dangerRadius: 3.4, extraEnergy: 2, coinReward: 120, xpReward: 28, foodReward: 8, sprite: 'vk/pred_boar', trigger: 'рубка дубов', collectionId: 'hunter' },
-  { id: 'wolf', name: 'Волк', hp: 5, dangerRadius: 3.5, extraEnergy: 2, coinReward: 150, xpReward: 34, foodReward: 10, sprite: 'vk/pred_boar', trigger: 'кормление скота', collectionId: 'hunter' },
-  { id: 'bear', name: 'Медведь', hp: 6, dangerRadius: 3.8, extraEnergy: 3, coinReward: 240, xpReward: 50, foodReward: 15, sprite: 'vk/pred_boar', trigger: 'рубка сосен и елей', collectionId: 'hunter' },
+  { id: 'wolf', name: 'Волк', hp: 5, dangerRadius: 3.5, extraEnergy: 2, coinReward: 150, xpReward: 34, foodReward: 10, sprite: 'pred_wolf', trigger: 'кормление скота', collectionId: 'hunter' },
+  { id: 'bear', name: 'Медведь', hp: 6, dangerRadius: 3.8, extraEnergy: 3, coinReward: 240, xpReward: 50, foodReward: 15, sprite: 'vk/pred_bison', trigger: 'рубка сосен и елей', collectionId: 'hunter' },
 ];
 
 export const PREDATOR_BY_ID = Object.fromEntries(PREDATORS.map((p) => [p.id, p]));
@@ -402,13 +402,17 @@ export const DECORATIONS: DecorationDef[] = [
   { id: 'bluetree', name: 'Нарядное деревце', levelReq: 2, coinCost: 160, sizeW: 1, sizeH: 1, xpBonus: 18, category: 'farm', sprite: 'deco_bluetree' },
   { id: 'sign_2011', name: 'Табличка «2011»', levelReq: 1, coinCost: 110, sizeW: 1, sizeH: 1, xpBonus: 20, category: 'winter', seasonTag: 'winter', sprite: 'deco_2011' },
   { id: 'gingerbread', name: 'Пряничный человечек', levelReq: 1, coinCost: 150, sizeW: 1, sizeH: 1, xpBonus: 24, category: 'winter', seasonTag: 'winter', sprite: 'deco_gingerbread' },
-  { id: 'xmas_lamp', name: 'Новогодний фонарь', levelReq: 1, coinCost: 140, sizeW: 1, sizeH: 1, xpBonus: 22, category: 'winter', seasonTag: 'winter', sprite: 'deco_xmas_lamp' },
-  { id: 'ice_heart', name: 'Ледяное сердце', levelReq: 1, coinCost: 280, sizeW: 1, sizeH: 1, xpBonus: 40, category: 'winter', seasonTag: 'winter', sprite: 'ice_heart' },
-  { id: 'ice_fountain', name: 'Ледяная арка', levelReq: 2, coinCost: 360, sizeW: 2, sizeH: 1, xpBonus: 55, category: 'winter', seasonTag: 'winter', sprite: 'ice_fountain' },
-  { id: 'ice_penguin', name: 'Пингвин на льдине', levelReq: 1, coinCost: 210, sizeW: 1, sizeH: 1, xpBonus: 30, category: 'winter', seasonTag: 'winter', sprite: 'ice_penguin' },
-  { id: 'ice_seal', name: 'Тюлень на льдине', levelReq: 2, coinCost: 240, sizeW: 1, sizeH: 1, xpBonus: 32, category: 'winter', seasonTag: 'winter', sprite: 'ice_seal' },
-  { id: 'ice_cat', name: 'Ледяной кот', levelReq: 2, coinCost: 290, sizeW: 1, sizeH: 1, xpBonus: 42, category: 'winter', seasonTag: 'winter', sprite: 'ice_cat' },
-  { id: 'ice_bear', name: 'Полярный мишка', levelReq: 2, coinCost: 390, sizeW: 1, sizeH: 1, xpBonus: 55, category: 'winter', seasonTag: 'winter', sprite: 'ice_bear' },
+  { id: 'xmas_lamp', name: 'Новогодний фонарь', levelReq: 1, coinCost: 140, sizeW: 1, sizeH: 1, xpBonus: 22, category: 'winter', seasonTag: 'winter', sprite: 'vk/deco_snow_lamp' },
+  { id: 'ice_heart', name: 'Ледяное сердце', levelReq: 1, coinCost: 280, sizeW: 1, sizeH: 1, xpBonus: 40, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_heart' },
+  { id: 'ice_fountain', name: 'Ледяная арка', levelReq: 2, coinCost: 360, sizeW: 2, sizeH: 1, xpBonus: 55, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_fountain' },
+  { id: 'ice_penguin', name: 'Пингвин на льдине', levelReq: 1, coinCost: 210, sizeW: 1, sizeH: 1, xpBonus: 30, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_penguin' },
+  { id: 'ice_seal', name: 'Тюлень на льдине', levelReq: 2, coinCost: 240, sizeW: 1, sizeH: 1, xpBonus: 32, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_snowflake' },
+  { id: 'ice_cat', name: 'Ледяной кот', levelReq: 2, coinCost: 290, sizeW: 1, sizeH: 1, xpBonus: 42, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_cat' },
+  { id: 'ice_bear', name: 'Полярный мишка', levelReq: 2, coinCost: 390, sizeW: 1, sizeH: 1, xpBonus: 55, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_bear_cub' },
+  { id: 'ice_castle', name: 'Ледяной замок', levelReq: 2, coinCost: 480, sizeW: 2, sizeH: 2, xpBonus: 65, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_castle' },
+  { id: 'ice_snowman', name: 'Снеговик', levelReq: 1, coinCost: 190, sizeW: 1, sizeH: 1, xpBonus: 28, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_snowman' },
+  { id: 'ice_igloo', name: 'Иглу', levelReq: 2, coinCost: 320, sizeW: 1, sizeH: 1, xpBonus: 38, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_igloo' },
+  { id: 'ice_arch', name: 'Новогодняя арка', levelReq: 1, coinCost: 260, sizeW: 2, sizeH: 1, xpBonus: 42, category: 'winter', seasonTag: 'winter', sprite: 'vk/ice_arch' },
   { id: 'statue_farmer', name: 'Статуя Земледельца', levelReq: 99, coinCost: 0, sizeW: 1, sizeH: 1, xpBonus: 80, category: 'statue', sprite: 'statue_farmer' },
   { id: 'statue_bird', name: 'Статуя Орнитолога', levelReq: 99, coinCost: 0, sizeW: 1, sizeH: 1, xpBonus: 80, category: 'statue', sprite: 'statue_bird' },
   { id: 'statue_dog', name: 'Статуя Кинолога', levelReq: 99, coinCost: 0, sizeW: 1, sizeH: 1, xpBonus: 80, category: 'statue', sprite: 'statue_dog' },

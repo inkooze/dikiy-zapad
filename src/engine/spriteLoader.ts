@@ -30,9 +30,13 @@ const VK_SKINS = [
 ];
 
 const VK_MISC = [
-  'bldg_scaffolding', 'pred_mole', 'pred_boar', 'grass_tile',
+  'bldg_scaffolding', 'pred_mole', 'pred_boar', 'pred_bison', 'grass_tile',
   'avatar_cowgirl_vk', 'avatar_cowboy_clean',
   'obs_wild_pine', 'obs_wild_pine_alt', 'obs_wild_pine_snow', 'obs_wild_oak', 'obs_wild_berry', 'obs_wild_mushroom',
+  'bldg_santahouse', 'bldg_station', 'bldg_depot', 'bldg_mine', 'bldg_trap', 'train_loco',
+  'ice_heart', 'ice_fountain', 'ice_cat', 'ice_penguin', 'ice_castle', 'ice_snowflake',
+  'ice_snowman', 'ice_igloo', 'ice_fortress', 'ice_bear_cub', 'ice_arch', 'deco_snow_lamp',
+  'bandit_1', 'bandit_2', 'chest_silver', 'mush_glow',
 ];
 
 // Verified clean legacy sprites from public/assets/orig/

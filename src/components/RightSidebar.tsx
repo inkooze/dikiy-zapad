@@ -81,14 +81,14 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
           {trainReady && <span className="badge-dot" style={{ background: '#2f9b1a' }}>!</span>}
         </button>
 
-        {/* Multi-location switcher: Основное ранчо <-> Северные Земли */}
+        {/* Multi-location World Map button: all 6 classic locations! */}
         <button
           className="sq-framed-side-btn"
           onClick={() => onSwitchLocation(activeLoc === 'main' ? 'north' : 'main')}
-          title={activeLoc === 'main' ? 'Отправиться в Северные Земли (Зима)!' : 'Вернуться на основное ранчо'}
+          title="Карта локаций (Долина бабочек, Подземелье, Лес, Пригород, Северные Земли)"
         >
           <img
-            src={activeLoc === 'main' ? '/assets/orig/bldg_santahouse.png' : '/assets/icons/bldg_ambar.png'}
+            src={activeLoc === 'main' ? '/assets/vk/bldg_santahouse.png' : '/assets/icons/bldg_ambar.png'}
             alt="Локация"
           />
           <span className="sq-framed-side-label">{activeLoc === 'main' ? 'Север' : 'Ранчо'}</span>
@@ -163,33 +163,29 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
           >
             <img src="/assets/ui/sq/set_anim.png" alt="Анимации" />
           </button>
-          <button
-            className="sq-drawer-wide-btn"
-            onClick={() => { onCenter(); setDrawerOpen(false); }}
-            title="Камера в центр"
-          >
-            Центр
-          </button>
-          <button
-            className="sq-drawer-wide-btn"
-            onClick={() => { setDrawerOpen(false); onOpenSettings(); }}
-            title="Скорость, сохранения и облако"
-          >
-            Опции
-          </button>
         </div>
       )}
 
       {/* Bottom-Right 2x2 Parchment Control Pad + Real Gear toggle */}
       <div className="control-pad-wrap">
-        <button
-          className="gear-btn"
-          onClick={() => { setToolsOpen(false); setDrawerOpen((d) => !d); }}
-          title="Меню настроек (звук, масштаб, полный экран, зима, фото, анимации)"
-          style={{ padding: 0, overflow: 'hidden' }}
-        >
-          <img src="/assets/ui/sq/set_gear.png" alt="Настройки" style={{ width: 30, height: 30, objectFit: 'cover' }} />
-        </button>
+        <div style={{ display: 'flex', gap: 6, marginBottom: 2 }}>
+          <button
+            className="gear-btn"
+            onClick={() => { onCenter(); }}
+            title="Центрировать камеру"
+            style={{ padding: 0, overflow: 'hidden', fontSize: 13 }}
+          >
+            ⌖
+          </button>
+          <button
+            className="gear-btn"
+            onClick={() => { setToolsOpen(false); setDrawerOpen((d) => !d); }}
+            title="Меню настроек (звук, масштаб, полный экран, зима, фото, анимации)"
+            style={{ padding: 0, overflow: 'hidden' }}
+          >
+            <img src="/assets/ui/sq/set_gear.png" alt="Настройки" style={{ width: 28, height: 28, objectFit: 'contain' }} />
+          </button>
+        </div>
         <div className="control-pad">
           <button
             className={`pad-btn ${toolMode === 'cursor' ? 'active' : ''}`}
