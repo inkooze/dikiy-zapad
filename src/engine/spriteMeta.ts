@@ -28,6 +28,8 @@ export const BUILDING_DRAW_SPECS: Record<string, SpriteDrawSpec> = {
   plotnik: { width: 220, footY: 54 },
   academy: { width: 226, footY: 54 },
   atelier: { width: 174, footY: 48 },
+  workshop: { width: 176, footY: 48 },
+  ranger: { width: 184, footY: 50 },
   zemlya: { width: 172, footY: 48 },
   ranch: { width: 235, footY: 62 },
   witch: { width: 228, footY: 60 },

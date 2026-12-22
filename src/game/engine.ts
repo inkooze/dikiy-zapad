@@ -1,6 +1,7 @@
 import {
   ANIMAL_BY_ID,
   BUILDING_BY_ID,
+  CRAFT_RECIPES,
   CROP_BY_ID,
   DECORATION_BY_ID,
   EXPANSIONS,
@@ -81,6 +82,22 @@ export function cloneState(state: RanchState): RanchState {
     hiredToday: { ...(state.hiredToday ?? { date: getTodayStr(), count: 0 }) },
     stats: { ...state.stats },
     sound: { ...state.sound },
+    locations: state.locations
+      ? Object.fromEntries(
+          Object.entries(state.locations).map(([k, loc]) => [
+            k,
+            loc ? { ...loc, entities: loc.entities.map((e) => ({ ...e, materialsAdded: e.materialsAdded ? { ...e.materialsAdded } : undefined })) } : loc,
+          ])
+        )
+      : {},
+    unlockedOutfits: [...(state.unlockedOutfits ?? ['cowboy_classic', 'cowgirl_classic'])],
+    craftedItems: { ...(state.craftedItems ?? {}) },
+    meals: { ...(state.meals ?? {}) },
+    academyLessons: { ...(state.academyLessons ?? {}) },
+    atelierStaff: { ...(state.atelierStaff ?? {}) },
+    buildingSkins: { ...(state.buildingSkins ?? {}) },
+    manualMasteryBoost: state.manualMasteryBoost ? { ...state.manualMasteryBoost } : undefined,
+    wishlist: [...(state.wishlist ?? [])],
   };
 }
 
@@ -90,6 +107,8 @@ export function hasConstructedBuilding(state: RanchState, kind: string): boolean
 
 export function getXpMultiplier(state: RanchState): number {
   let m = hasConstructedBuilding(state, 'academy') || hasConstructedBuilding(state, 'clockhall') ? 1.25 : 1.0;
+  m *= 1 + (state.academyLessons?.agronomist ?? 0) * 0.08;
+  if (state.manualMasteryBoost && state.manualMasteryBoost.until > Date.now()) m *= state.manualMasteryBoost.mult;
   if ((state.activeBoosts?.honeyCharges ?? 0) > 0) m *= 2.0;
   return m;
 }
@@ -97,12 +116,15 @@ export function getXpMultiplier(state: RanchState): number {
 export function getCropCoinMultiplier(state: RanchState): number {
   let m = state.weather?.coinMult ?? 1.0;
   if (hasConstructedBuilding(state, 'greenhouse') || hasConstructedBuilding(state, 'pekarnya')) m *= 1.15;
+  m *= 1 + (state.academyLessons?.farmer ?? 0) * 0.06;
+  if (state.atelierStaff?.manager) m *= 1.05;
   return m;
 }
 
 export function getAnimalCoinMultiplier(state: RanchState): number {
   let m = state.weather?.coinMult ?? 1.0;
   if (hasConstructedBuilding(state, 'zooshop')) m *= 1.2;
+  if (state.atelierStaff?.seamstress) m *= 1.05;
   return m;
 }
 
@@ -736,7 +758,8 @@ export function buildHammerStep(state: RanchState, entityId: string, bus: SimEve
     bus.onToast('Каркас готов! Добавь недостающие стройматериалы.', 'info');
     return false;
   }
-  if (state.resources.energy < 1) {
+  const free = (state.activeBoosts?.fireCharges ?? 0) > 0;
+  if (!free && state.resources.energy < 1) {
     bus.onToast('Нужна 1 ед. энергии для удара молотком!', 'danger');
     return false;
   }
@@ -744,9 +767,11 @@ export function buildHammerStep(state: RanchState, entityId: string, bus: SimEve
     bus.onToast('Нужно 2 дрова! Сруби дерево на ранчо.', 'danger');
     return false;
   }
-  state.resources.energy -= 1;
+  if (free) state.activeBoosts.fireCharges = (state.activeBoosts.fireCharges ?? 1) - 1;
+  else state.resources.energy -= 1;
   state.resources.wood -= 2;
   ent.hitsDone = (ent.hitsDone ?? 0) + 1;
+  grantXp(state, 4, bus);
   bus.onSound('hammer');
   bus.onFloat({ id: genId('fl'), wx: ent.x + ent.sizeW / 2, wy: ent.y + ent.sizeH / 2, text: `Тук! ${ent.hitsDone}/${def.hitsRequired}`, color: '#ffe169', createdAt: Date.now() });
   checkBuildingCompletion(state, ent, bus);
@@ -919,4 +944,102 @@ export function canPlaceAt(
   allowOnPath = false
 ): boolean {
   return !isTileOccupied(state.entities, x, y, w, h, state.mapSize, ignoreId, allowOnPath);
+}
+
+export function collectBuildingIncome(state: RanchState, entityId: string, bus: SimEventBus): boolean {
+  const ent = state.entities.find((e) => e.id === entityId && e.type === 'building' && e.constructed);
+  if (!ent) return false;
+  const def = BUILDING_BY_ID[ent.kind];
+  if (!def) return false;
+  const now = Date.now();
+  const inc = getBuildingIncomeReady(ent, state, now);
+  if (!inc.ready) {
+    bus.onToast(`${def.name}: бонус будет готов через ${inc.remainingSec} с.`, 'info');
+    return false;
+  }
+  ent.lastCollectedAt = now;
+  const helperBonus = 1 + (state.academyLessons?.helper ?? 0) * 0.1 + (state.atelierStaff?.cutter ? 0.05 : 0);
+  const coins = Math.round(def.dailyIncome.coins * helperBonus);
+  const drops: LootDrop[] = [
+    makeDrop(ent.x + ent.sizeW / 2, ent.y + ent.sizeH / 2, 'coin', coins),
+    makeDrop(ent.x + ent.sizeW / 2, ent.y + ent.sizeH / 2, 'xp', def.dailyIncome.xp),
+  ];
+  if (def.dailyIncome.wood) drops.push(makeDrop(ent.x + ent.sizeW / 2, ent.y + ent.sizeH / 2, 'wood', def.dailyIncome.wood));
+  if (def.dailyIncome.food) drops.push(makeDrop(ent.x + ent.sizeW / 2, ent.y + ent.sizeH / 2, 'food', def.dailyIncome.food));
+  // Authentic Tavern bonus: +1 max energy on daily bonus collect!
+  if (ent.kind === 'taverna' && state.resources.maxEnergy < 140) {
+    state.resources.maxEnergy += 1;
+    state.resources.energy += 1;
+    bus.onToast('Таверна: +1 к максимальной энергии!', 'gold');
+  }
+  const col = maybeDropCollection(state, ent.x + ent.sizeW / 2, ent.y + ent.sizeH / 2, 'mail', 0.45);
+  if (col) drops.push(col);
+  const mat = maybeDropMaterial(ent.x + ent.sizeW / 2, ent.y + ent.sizeH / 2, 0.25);
+  if (mat) drops.push(mat);
+  bus.onLoot(drops);
+  bus.onSound('coin');
+  bus.onToast(`Бонус собран: ${def.name} (+${coins} монет)!`, 'gold');
+  return true;
+}
+
+export function craftRecipeInState(state: RanchState, recipeId: string, bus: SimEventBus): boolean {
+  const recipe = CRAFT_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) return false;
+  if (recipe.outputKind === 'seeder' && state.seederOwned) {
+    bus.onToast('Сеялка 2×2 уже собрана!', 'info');
+    return false;
+  }
+  const hasIng = (ing: typeof recipe.ing1): boolean => {
+    if (ing.kind === 'resource') {
+      if (ing.id === 'wood') return state.resources.wood >= ing.qty;
+      if (ing.id === 'food') return state.resources.food >= ing.qty;
+      if (ing.id === 'coins') return state.resources.coins >= ing.qty;
+      if (ing.id === 'energy') return state.resources.energy >= ing.qty;
+    }
+    if (ing.kind === 'material') return (state.materials[ing.id] ?? 0) >= ing.qty;
+    if (ing.kind === 'crafted') return (state.craftedItems?.[ing.id] ?? 0) >= ing.qty;
+    if (ing.kind === 'inventory') return (state.inventory[ing.id] ?? 0) >= ing.qty;
+    return false;
+  };
+  const takeIng = (ing: typeof recipe.ing1) => {
+    if (ing.kind === 'resource') {
+      if (ing.id === 'wood') state.resources.wood -= ing.qty;
+      if (ing.id === 'food') state.resources.food -= ing.qty;
+      if (ing.id === 'coins') state.resources.coins -= ing.qty;
+      if (ing.id === 'energy') state.resources.energy -= ing.qty;
+    } else if (ing.kind === 'material') {
+      state.materials[ing.id] = (state.materials[ing.id] ?? 0) - ing.qty;
+    } else if (ing.kind === 'crafted') {
+      if (!state.craftedItems) state.craftedItems = {};
+      state.craftedItems[ing.id] = (state.craftedItems[ing.id] ?? 0) - ing.qty;
+    } else if (ing.kind === 'inventory') {
+      state.inventory[ing.id] = (state.inventory[ing.id] ?? 0) - ing.qty;
+    }
+  };
+  if (!hasIng(recipe.ing1) || !hasIng(recipe.ing2)) {
+    bus.onToast('Недостаточно ингредиентов для создания!', 'danger');
+    return false;
+  }
+  takeIng(recipe.ing1);
+  takeIng(recipe.ing2);
+
+  if (recipe.outputKind === 'crafted') {
+    if (!state.craftedItems) state.craftedItems = {};
+    state.craftedItems[recipe.outputId] = (state.craftedItems[recipe.outputId] ?? 0) + recipe.outputQty;
+  } else if (recipe.outputKind === 'material') {
+    state.materials[recipe.outputId] = (state.materials[recipe.outputId] ?? 0) + recipe.outputQty;
+  } else if (recipe.outputKind === 'meal') {
+    if (!state.meals) state.meals = {};
+    state.meals[recipe.outputId] = (state.meals[recipe.outputId] ?? 0) + recipe.outputQty;
+  } else if (recipe.outputKind === 'potion') {
+    state.boosts[recipe.outputId] = (state.boosts[recipe.outputId] ?? 0) + recipe.outputQty;
+  } else if (recipe.outputKind === 'seeder') {
+    state.seederOwned = true;
+    state.seederActive = true;
+  }
+  grantXp(state, recipe.xpReward, bus);
+  bus.onSound('buildComplete');
+  bus.onToast(`Создано: ${recipe.outputName} ×${recipe.outputQty}! (+${recipe.xpReward} XP)`, 'green');
+  evaluateQuests(state, bus);
+  return true;
 }

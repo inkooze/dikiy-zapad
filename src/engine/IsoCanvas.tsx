@@ -1,7 +1,9 @@
 import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import {
   ANIMAL_BY_ID,
+  AVATAR_OUTFITS,
   BUILDING_BY_ID,
+  BUILDING_SKINS,
   CROP_BY_ID,
   DECORATION_BY_ID,
   OBSTACLE_INFO,
@@ -16,6 +18,7 @@ import {
   getPredatorExtraEnergy,
 } from '../game/engine';
 import type {
+  ActionQueueItem,
   FloatingText,
   LootDrop,
   PlacementMode,
@@ -51,9 +54,12 @@ interface IsoCanvasProps {
   isVisiting: boolean;
   toolMode: ToolMode;
   placement: PlacementMode | null;
+  actionQueue: ActionQueueItem[];
+  activeProgress: { entityId: string; progress: number; label: string } | null;
   lootDrops: LootDrop[];
   floatingTexts: FloatingText[];
-  onEntityClick: (entity: WorldEntity) => void;
+  onEntityClick: (entity: WorldEntity, sx: number, sy: number) => void;
+  onEntityHold?: (entity: WorldEntity, sx: number, sy: number) => void;
   onTileClick: (tx: number, ty: number) => void;
   onCollectLoot: (dropId: string) => void;
   onCancelPlacement: () => void;
@@ -123,9 +129,12 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
       isVisiting,
       toolMode,
       placement,
+      actionQueue,
+      activeProgress,
       lootDrops,
       floatingTexts,
       onEntityClick,
+      onEntityHold,
       onTileClick,
       onCollectLoot,
       onCancelPlacement,
@@ -136,6 +145,9 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
     const grassPatternRef = useRef<CanvasPattern | null>(null);
     const camRef = useRef({ x: 0, y: 260, zoom: 1.0 });
     const dragRef = useRef({ active: false, startX: 0, startY: 0, origX: 0, origY: 0, moved: false });
+    const holdRef = useRef<{ timer: number | null; entity: WorldEntity | null; startMs: number; sx: number; sy: number; triggered: boolean }>({
+      timer: null, entity: null, startMs: 0, sx: 0, sy: 0, triggered: false,
+    });
     const hoverRef = useRef<{ tx: number; ty: number; entity: WorldEntity | null; mx: number; my: number }>({
       tx: -1, ty: -1, entity: null, mx: 0, my: 0,
     });
@@ -159,13 +171,13 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
 
     const propsRef = useRef({
       ranch, viewEntities, viewMapSize, viewSeason, isVisiting,
-      toolMode, placement, lootDrops, floatingTexts,
-      onEntityClick, onTileClick, onCollectLoot,
+      toolMode, placement, actionQueue, activeProgress, lootDrops, floatingTexts,
+      onEntityClick, onEntityHold, onTileClick, onCollectLoot,
     });
     propsRef.current = {
       ranch, viewEntities, viewMapSize, viewSeason, isVisiting,
-      toolMode, placement, lootDrops, floatingTexts,
-      onEntityClick, onTileClick, onCollectLoot,
+      toolMode, placement, actionQueue, activeProgress, lootDrops, floatingTexts,
+      onEntityClick, onEntityHold, onTileClick, onCollectLoot,
     };
 
     const isoToWorld = (ix: number, iy: number) => ({
@@ -248,13 +260,40 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
       }
     };
 
+    const clearHoldTimer = () => {
+      if (holdRef.current.timer !== null) {
+        window.clearTimeout(holdRef.current.timer);
+        holdRef.current.timer = null;
+      }
+      holdRef.current.entity = null;
+      holdRef.current.startMs = 0;
+    };
+
     const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (e.button === 2) { onCancelPlacement(); return; }
       const rect = e.currentTarget.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
       dragRef.current = {
-        active: true, startX: e.clientX - rect.left, startY: e.clientY - rect.top,
+        active: true, startX: sx, startY: sy,
         origX: camRef.current.x, origY: camRef.current.y, moved: false,
       };
       e.currentTarget.setPointerCapture(e.pointerId);
+
+      // Start Hold-Click Radial Quick Menu timer on animals/crops/trees (ui_help/013..014.jpg!)
+      clearHoldTimer();
+      const ent = !propsRef.current.placement && !propsRef.current.isVisiting ? pickEntityAt(sx, sy, rect.width, rect.height) : null;
+      if (ent && (ent.type === 'animal' || ent.type === 'tree' || ent.type === 'plot' || ent.type === 'predator')) {
+        holdRef.current = {
+          entity: ent, startMs: Date.now(), sx: e.clientX, sy: e.clientY, triggered: false,
+          timer: window.setTimeout(() => {
+            if (dragRef.current.active && !dragRef.current.moved) {
+              holdRef.current.triggered = true;
+              propsRef.current.onEntityHold?.(ent, e.clientX, e.clientY);
+            }
+          }, 700),
+        };
+      }
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -273,7 +312,10 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
       if (dragRef.current.active) {
         const dx = sx - dragRef.current.startX;
         const dy = sy - dragRef.current.startY;
-        if (Math.hypot(dx, dy) > 6) dragRef.current.moved = true;
+        if (Math.hypot(dx, dy) > 6) {
+          dragRef.current.moved = true;
+          clearHoldTimer();
+        }
         if (dragRef.current.moved) {
           camRef.current.x = dragRef.current.origX - dx / camRef.current.zoom;
           camRef.current.y = dragRef.current.origY - dy / camRef.current.zoom;
@@ -284,9 +326,12 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
     const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (!dragRef.current.active) return;
       const moved = dragRef.current.moved;
+      const wasHold = holdRef.current.triggered;
+      clearHoldTimer();
       dragRef.current.active = false;
+      holdRef.current.triggered = false;
       e.currentTarget.releasePointerCapture(e.pointerId);
-      if (moved) return;
+      if (moved || wasHold) return;
 
       const rect = e.currentTarget.getBoundingClientRect();
       const sx = e.clientX - rect.left;
@@ -319,7 +364,7 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
         avatarRef.current.ty = Math.max(0.5, Math.min(viewMapSize - 0.5, ent.y + ent.sizeH + 0.25));
         avatarRef.current.swing = 1.0;
         spawnBurst(ent.x + ent.sizeW / 2, ent.y + ent.sizeH / 2, ent.type === 'predator' ? '#ff4030' : '#ffe066', 6);
-        propsRef.current.onEntityClick(ent);
+        propsRef.current.onEntityClick(ent, e.clientX, e.clientY);
       } else if (tx >= 0 && ty >= 0 && tx < viewMapSize && ty < viewMapSize) {
         avatarRef.current.tx = tx + 0.5;
         avatarRef.current.ty = ty + 0.5;
@@ -357,9 +402,16 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
 
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        const { ranch: state, viewEntities, viewMapSize, viewSeason, toolMode, placement, lootDrops, floatingTexts, isVisiting } = propsRef.current;
+        const { ranch: state, viewEntities, viewMapSize, viewSeason, toolMode, placement, actionQueue, activeProgress, lootDrops, floatingTexts, isVisiting } = propsRef.current;
         const animOn = state.animationsEnabled !== false;
         const time = animOn ? ts / 1000 : 0;
+
+        // If an action queue item is active, keep farmer walking straight toward it!
+        if (actionQueue.length > 0 && !isVisiting) {
+          const head = actionQueue[0];
+          avatarRef.current.tx = Math.max(0.5, Math.min(viewMapSize - 0.5, head.tx));
+          avatarRef.current.ty = Math.max(0.5, Math.min(viewMapSize - 0.5, head.ty));
+        }
 
         // 1. REAL Seamless Social Quantum Meadow Grass Texture (or crisp winter snow)
         if (viewSeason === 'winter') {
@@ -389,7 +441,7 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           ctx.restore();
         }
 
-        // Playable ranch diamond boundary
+        // Playable ranch diamond with subtle frontier border (no clunky thick white dashed box!)
         const cTop = isoToWorld(0, 0);
         const cRight = isoToWorld(viewMapSize, 0);
         const cBot = isoToWorld(viewMapSize, viewMapSize);
@@ -402,18 +454,27 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
         ctx.lineTo(cLeft.x, cLeft.y - TILE_H / 2);
         ctx.closePath();
         if (viewSeason === 'winter') {
-          ctx.fillStyle = '#f2f8fc';
+          ctx.fillStyle = '#f3f9fd';
           ctx.fill();
-          ctx.strokeStyle = '#9fc2d8';
+          ctx.strokeStyle = 'rgba(130, 175, 205, 0.55)';
         } else {
           ctx.fillStyle = grassPatternRef.current ?? '#6abc1c';
           ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 255, 220, 0.42)';
+          ctx.strokeStyle = 'rgba(225, 255, 195, 0.45)';
         }
-        ctx.lineWidth = 3;
-        ctx.setLineDash([12, 8]);
+        ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.setLineDash([]);
+
+        // Corner wooden frontier survey posts
+        for (const pt of [cTop, cRight, cBot, cLeft]) {
+          ctx.fillStyle = '#6d411c';
+          ctx.strokeStyle = '#2a1608';
+          ctx.lineWidth = 1.4;
+          ctx.fillRect(pt.x - 4, pt.y - TILE_H / 2 - 18, 8, 20);
+          ctx.strokeRect(pt.x - 4, pt.y - TILE_H / 2 - 18, 8, 20);
+          ctx.fillStyle = '#ffd449';
+          ctx.fillRect(pt.x - 5, pt.y - TILE_H / 2 - 21, 10, 4);
+        }
 
         // Only show faint isometric placement grid while placing/moving!
         if (placement) {
@@ -429,25 +490,22 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           }
         }
 
-        // Continuous authentic isometric Railway track along the left/bottom frontier border!
+        // Continuous FULL-SPAN isometric Railway extending beyond viewport edges (no floating stripe!)
         {
-          const rStart = isoToWorld(-1.1, -0.5);
-          const rEnd = isoToWorld(-1.1, viewMapSize + 0.5);
+          const rStart = isoToWorld(-1.15, -18);
+          const rEnd = isoToWorld(-1.15, viewMapSize + 20);
           const dxr = rEnd.x - rStart.x;
           const dyr = rEnd.y - rStart.y;
           const len = Math.hypot(dxr, dyr);
-          const steps = Math.floor(len / 20);
+          const steps = Math.floor(len / 18);
           const nx = (-dyr / len) * 14;
           const ny = (dxr / len) * 14;
-          // Gravel ballast bed
-          ctx.strokeStyle = 'rgba(130, 120, 108, 0.7)';
+          ctx.strokeStyle = viewSeason === 'winter' ? 'rgba(130, 148, 165, 0.72)' : 'rgba(122, 108, 88, 0.85)';
           ctx.lineWidth = 34;
-          ctx.lineCap = 'round';
+          ctx.lineCap = 'butt';
           ctx.beginPath(); ctx.moveTo(rStart.x, rStart.y); ctx.lineTo(rEnd.x, rEnd.y); ctx.stroke();
-          // Wooden ties
           ctx.strokeStyle = '#5c3818';
           ctx.lineWidth = 5;
-          ctx.lineCap = 'butt';
           for (let i = 0; i <= steps; i++) {
             const t = i / steps;
             const px = rStart.x + dxr * t;
@@ -457,14 +515,58 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
             ctx.lineTo(px + nx, py + ny);
             ctx.stroke();
           }
-          // Twin steel rails
           for (const off of [-0.62, 0.62]) {
-            ctx.strokeStyle = '#7b8794';
-            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = '#48505a';
+            ctx.lineWidth = 4;
             ctx.beginPath();
             ctx.moveTo(rStart.x + nx * off, rStart.y + ny * off);
             ctx.lineTo(rEnd.x + nx * off, rEnd.y + ny * off);
             ctx.stroke();
+            ctx.strokeStyle = '#bcc8d4';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+          // Subtle wooden station platform beside tile y=6..8
+          const stP = isoToWorld(-0.45, 7);
+          ctx.save();
+          ctx.fillStyle = '#8b5728';
+          ctx.strokeStyle = '#2b1607';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(stP.x, stP.y - 18);
+          ctx.lineTo(stP.x + 36, stP.y);
+          ctx.lineTo(stP.x - 16, stP.y + 26);
+          ctx.lineTo(stP.x - 52, stP.y + 8);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Outer wild forest border ring (lush framing outside unlocked ranch meadow!)
+        {
+          const pineImg = getLoadedSprite(viewSeason === 'winter' ? 'vk/obs_wild_pine_snow' : 'vk/obs_wild_pine');
+          const oakImg = getLoadedSprite(viewSeason === 'winter' ? 'vk/obs_wild_pine_snow' : 'vk/obs_wild_oak');
+          if (pineImg) {
+            ctx.save();
+            const drawWild = (tx: number, ty: number, useAlt: boolean, scMul: number) => {
+              const p = isoToWorld(tx, ty);
+              const img = useAlt && oakImg ? oakImg : pineImg;
+              const h = 112 * scMul;
+              const w = (img.naturalWidth / img.naturalHeight) * h;
+              ctx.globalAlpha = viewSeason === 'winter' ? 0.92 : 0.88;
+              ctx.drawImage(img, p.x - w / 2, p.y - h + 18, w, h);
+            };
+            // Back edges (top-right y=-1.8 and top-left x=-2.8 beyond railway!)
+            for (let x = -1; x <= viewMapSize + 1; x += 2) {
+              drawWild(x + (x % 3) * 0.25, -1.65, (x & 2) === 0, 0.92 + ((x * 7) % 3) * 0.08);
+            }
+            for (let y = 0; y <= viewMapSize; y += 2.3) {
+              drawWild(-2.9, y, Math.floor(y) % 2 === 0, 0.94 + (Math.floor(y * 3) % 3) * 0.08);
+            }
+            for (let y = -0.5; y <= viewMapSize + 1; y += 2.4) {
+              drawWild(viewMapSize + 1.4, y, Math.floor(y) % 2 === 1, 0.92 + (Math.floor(y * 5) % 3) * 0.08);
+            }
+            ctx.restore();
           }
         }
 
@@ -618,13 +720,16 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                 ctx.shadowBlur = 12;
               }
               if (isHovered) {
-                ctx.filter = toolMode === 'sell' ? 'brightness(1.1) sepia(0.35)' : 'brightness(1.12)';
+                // Authentic golden-yellow Social Quantum hover outline (taverna/007.jpg & magazin/003.jpg)!
+                ctx.filter = toolMode === 'sell'
+                  ? 'drop-shadow(0 0 3px #ff3b30) drop-shadow(0 0 3px #ff3b30) brightness(1.06)'
+                  : 'drop-shadow(0 0 2.5px #ffd400) drop-shadow(0 0 2.5px #ffd400) brightness(1.08)';
               }
               if (e.flipped) {
                 ctx.translate(p.x, 0); ctx.scale(-1, 1); ctx.translate(-p.x, 0);
               }
 
-              // === REAL ISOLATED VK BUILDINGS & WOODEN SCAFFOLDING ===
+              // === REAL ISOLATED VK BUILDINGS, SKINS & WOODEN SCAFFOLDING ===
               if (e.type === 'building') {
                 const def = BUILDING_BY_ID[e.kind];
                 if (!e.constructed) {
@@ -637,7 +742,9 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                     ctx.drawImage(scafImg, p.x - dw / 2, p.y - dh + (e.sizeW === 3 ? 58 : 44), dw, dh);
                   }
                 } else {
-                  const origImg = def ? getLoadedSprite(def.sprite) : null;
+                  const skinId = e.skinId ?? state.buildingSkins?.[e.kind];
+                  const skinDef = skinId ? BUILDING_SKINS.find((s) => s.id === skinId) : undefined;
+                  const origImg = (skinDef ? getLoadedSprite(skinDef.sprite) : null) ?? (def ? getLoadedSprite(def.sprite) : null);
                   if (origImg) {
                     const spec = BUILDING_DRAW_SPECS[e.kind] ?? { width: e.sizeW === 3 ? 225 : 175, footY: e.sizeW === 3 ? 58 : 46 };
                     const targetW = spec.width ?? 175;
@@ -661,13 +768,15 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                   const dh = treeImg.naturalHeight * sc;
                   ctx.drawImage(treeImg, p.x - dw / 2 + sway, p.y - dh + 22, dw, dh);
                 }
-              // === WILD FRONTIER OBSTACLES ===
+              // === REAL WILD FRONTIER OBSTACLES ===
               } else if (e.type === 'obstacle') {
                 const info = OBSTACLE_INFO[e.kind];
-                const origKey = e.kind === 'pine' && viewSeason === 'winter' ? 'obs_pine_winter' : info?.sprite;
+                const origKey = (e.kind === 'pine' || e.kind === 'oak') && viewSeason === 'winter'
+                  ? 'vk/obs_wild_pine_snow'
+                  : info?.sprite;
                 const origImg = origKey ? getLoadedSprite(origKey) : null;
                 if (origImg) {
-                  const targetH = e.kind === 'oak' ? 104 : e.kind === 'pine' ? 96 : e.kind === 'mushroom' ? 30 : e.kind === 'flowers' || e.kind === 'berry' || e.kind === 'grass' ? 56 : 62;
+                  const targetH = e.kind === 'oak' ? 114 : e.kind === 'pine' ? 108 : e.kind === 'mushroom' ? 32 : e.kind === 'flowers' || e.kind === 'berry' || e.kind === 'grass' ? 54 : 58;
                   const sc = targetH / origImg.naturalHeight;
                   const dw = origImg.naturalWidth * sc;
                   const dh = origImg.naturalHeight * sc;
@@ -756,7 +865,7 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           });
         }
 
-        // Real Clean Farmer Avatar
+        // Real Clean Farmer Avatar (equipped outfit from Atelier / Shop!)
         if (!isVisiting) {
           items.push({
             depth: av.x + av.y - 0.1,
@@ -764,20 +873,25 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
               const ap = isoToWorld(av.x - 0.5, av.y - 0.5);
               const moving = Math.hypot(av.tx - av.x, av.ty - av.y) > 0.08;
               const bob = moving ? Math.abs(Math.sin(time * 14)) * 6 : Math.sin(time * 2.5) * 1.1;
-              const avImg =
-                state.avatarGender === 'cowgirl'
-                  ? getLoadedSprite('vk/avatar_cowgirl_vk')
-                  : getLoadedSprite('avatar_cowboy');
+              const outfitId = state.equippedOutfit ?? (state.avatarGender === 'cowgirl' ? 'cowgirl_classic' : 'cowboy_classic');
+              const outfit = AVATAR_OUTFITS.find((o) => o.id === outfitId) ?? AVATAR_OUTFITS[0];
+              const avImg = getLoadedSprite(outfit.sprite) ?? getLoadedSprite('vk/avatar_cowboy_clean');
+              // Contact shadow
+              ctx.save();
+              ctx.fillStyle = 'rgba(20, 32, 10, 0.34)';
+              ctx.beginPath(); ctx.ellipse(ap.x, ap.y + 16, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
               if (avImg) {
-                const dh = 76;
+                const dh = 82;
                 const dw = (avImg.naturalWidth / avImg.naturalHeight) * dh;
+                if (outfit.filter) ctx.filter = outfit.filter;
                 ctx.drawImage(avImg, ap.x - dw / 2, ap.y - dh + 18 - bob, dw, dh);
               }
+              ctx.restore();
               if (now < av.bubbleUntil && av.bubbleText) {
                 ctx.font = '700 12px Nunito, sans-serif';
                 const tw = ctx.measureText(av.bubbleText).width + 16;
                 const bx = ap.x - tw / 2;
-                const by = ap.y - 102;
+                const by = ap.y - 106;
                 ctx.fillStyle = '#d3e9ff';
                 ctx.strokeStyle = '#2a3a4a';
                 ctx.lineWidth = 1.5;
@@ -796,6 +910,56 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
 
         items.sort((a, b) => a.depth - b.depth);
         for (const it of items) it.draw();
+
+        // Action Queue Golden Target Rings
+        for (let i = 0; i < actionQueue.length; i++) {
+          const qItem = actionQueue[i];
+          const qp = isoToWorld(qItem.tx - 0.5, qItem.ty - 0.5);
+          ctx.save();
+          ctx.strokeStyle = i === 0 ? '#ffe04d' : 'rgba(255, 224, 77, 0.65)';
+          ctx.lineWidth = i === 0 ? 3 : 2;
+          ctx.beginPath();
+          ctx.ellipse(qp.x, qp.y + 4, 24 + Math.sin(time * 5 + i) * 3, 12, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          if (actionQueue.length > 1) {
+            drawBadge(ctx, qp.x + 22, qp.y - 14, `${i + 1}`, '#ffe04d');
+          }
+          ctx.restore();
+        }
+
+        // Authentic Brown Horizontal Action Progress Bar (ui_help/014.jpg!)
+        if (activeProgress) {
+          const ent = viewEntities.find((e) => e.id === activeProgress.entityId);
+          if (ent) {
+            const ep = isoToWorld(ent.x + (ent.sizeW - 1) / 2, ent.y + (ent.sizeH - 1) / 2);
+            const bw = 96;
+            const bh = 13;
+            const bx = ep.x - bw / 2;
+            const by = ep.y - (ent.type === 'building' ? 116 : 86);
+            ctx.save();
+            ctx.fillStyle = '#2d1c08';
+            ctx.strokeStyle = '#5e3d18';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 6); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#9c5e20';
+            ctx.beginPath(); ctx.roundRect(bx + 2, by + 2, Math.max(4, (bw - 4) * activeProgress.progress), bh - 4, 4); ctx.fill();
+            ctx.restore();
+          }
+        }
+        // Hold-click progress bar while charging Radial Quick Menu
+        if (holdRef.current.entity && holdRef.current.startMs > 0 && !holdRef.current.triggered) {
+          const hp = Math.min(1, (now - holdRef.current.startMs) / 700);
+          const ent = holdRef.current.entity;
+          const ep = isoToWorld(ent.x, ent.y);
+          ctx.save();
+          ctx.fillStyle = '#2d1c08';
+          ctx.strokeStyle = '#ffe04d';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.roundRect(ep.x - 42, ep.y - 78, 84, 11, 5); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#b56e22';
+          ctx.beginPath(); ctx.roundRect(ep.x - 40, ep.y - 76, Math.max(4, 80 * hp), 7, 4); ctx.fill();
+          ctx.restore();
+        }
 
         // Placement Ghost Preview with REAL semi-transparent sprite!
         if (placement && hoverRef.current.tx >= 0 && hoverRef.current.ty >= 0) {

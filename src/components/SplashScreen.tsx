@@ -23,27 +23,23 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       className="splash-overlay"
       style={{
         backgroundImage: 'url(/assets/ui/splash_hd.jpg)',
-        backgroundPosition: 'center 25%',
+        backgroundPosition: 'center 18%',
         alignItems: 'flex-end',
-        paddingBottom: 22,
+        paddingBottom: 16,
       }}
     >
-      <div className="splash-card" style={{ width: 'min(460px, 92vw)', padding: '14px 20px 14px', borderWidth: 5 }}>
-        <p style={{ margin: '0 0 6px', fontSize: 12.5, fontWeight: 800, color: '#4d2c12' }}>
-          То самое ранчо из «Моего Мира» и ВК — оригинальная графика из альбомов!
-        </p>
-
+      <div className="sq-splash-ribbon">
         {hasExistingSave && !showNew ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
             <button
               className="btn-green"
-              style={{ fontSize: 17, padding: '10px 28px', width: '100%' }}
+              style={{ fontSize: 16, padding: '9px 26px' }}
               onClick={onContinue}
             >
-              Продолжить на ранчо ({existingName || 'Фермер'})
+              Продолжить ({existingName || 'Фермер'})
             </button>
-            <button className="btn-wood" style={{ fontSize: 12.5 }} onClick={() => setShowNew(true)}>
-              Начать новое ранчо
+            <button className="btn-wood" style={{ fontSize: 12.5, padding: '8px 14px' }} onClick={() => setShowNew(true)}>
+              Новое ранчо
             </button>
           </div>
         ) : (
@@ -52,50 +48,45 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
               e.preventDefault();
               onStart(name.trim() || 'Ковбой', gender);
             }}
+            style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}
           >
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-              <input
-                type="text"
-                className="splash-input"
-                style={{ margin: 0, padding: '7px 10px', fontSize: 15, flex: 1 }}
-                maxLength={24}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Имя фермера"
-              />
-              <button
-                type="button"
-                className={`gender-btn ${gender === 'cowboy' ? 'active' : ''}`}
-                onClick={() => setGender('cowboy')}
-                style={{ flex: '0 0 auto', padding: '5px 10px', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 4 }}
-              >
-                <img src="/assets/ui/portrait_cowboy.png" alt="" style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover' }} />
-                М
-              </button>
-              <button
-                type="button"
-                className={`gender-btn ${gender === 'cowgirl' ? 'active' : ''}`}
-                onClick={() => setGender('cowgirl')}
-                style={{ flex: '0 0 auto', padding: '5px 10px', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 4 }}
-              >
-                <img src="/assets/ui/portrait_masha_summer.png" alt="" style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover' }} />
-                Ж
-              </button>
-            </div>
-            <button type="submit" className="btn-green" style={{ fontSize: 17, padding: '9px 24px', width: '100%' }}>
+            <input
+              type="text"
+              className="splash-input"
+              style={{ margin: 0, padding: '6px 10px', fontSize: 14.5, width: 170 }}
+              maxLength={24}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Имя фермера"
+            />
+            <button
+              type="button"
+              className={`gender-btn ${gender === 'cowboy' ? 'active' : ''}`}
+              onClick={() => setGender('cowboy')}
+              style={{ flex: '0 0 auto', padding: '5px 10px', fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              <img src="/assets/vk/avatar_cowboy_clean.png" alt="" style={{ width: 20, height: 26, objectFit: 'contain' }} />
+              Ковбой
+            </button>
+            <button
+              type="button"
+              className={`gender-btn ${gender === 'cowgirl' ? 'active' : ''}`}
+              onClick={() => setGender('cowgirl')}
+              style={{ flex: '0 0 auto', padding: '5px 10px', fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              <img src="/assets/vk/avatar_cowgirl_vk.png" alt="" style={{ width: 20, height: 26, objectFit: 'contain' }} />
+              Ковгёрл
+            </button>
+            <button type="submit" className="btn-green" style={{ fontSize: 16, padding: '8px 24px' }}>
               Играть!
             </button>
             {hasExistingSave && (
-              <button type="button" className="btn-wood" style={{ marginTop: 6, width: '100%', padding: '5px 12px', fontSize: 12 }} onClick={() => setShowNew(false)}>
-                Назад к сохранению
+              <button type="button" className="btn-wood" style={{ padding: '6px 10px', fontSize: 12 }} onClick={() => setShowNew(false)}>
+                Назад
               </button>
             )}
           </form>
         )}
-
-        <div style={{ marginTop: 6, fontSize: 10.5, fontWeight: 700, color: '#7a542d' }}>
-          100% бесплатно • Без доната • Оригинальные спрайты «Дикий Запад» (2010–2019)
-        </div>
       </div>
     </div>
   );

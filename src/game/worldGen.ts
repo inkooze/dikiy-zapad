@@ -427,6 +427,64 @@ export function createStarterRanch(
     },
     sound: { musicVol: 0.25, sfxVol: 0.65, muted: false },
     animationsEnabled: true,
+    activeLocation: 'main',
+    locations: {},
+    equippedOutfit: avatarGender === 'cowgirl' ? 'cowgirl_classic' : 'cowboy_classic',
+    unlockedOutfits: ['cowboy_classic', 'cowgirl_classic'],
+    craftedItems: { fire: 2, pin: 1 },
+    meals: { breakfast: 3, lunch: 2, dinner: 1 },
+    academyLessons: {},
+    atelierStaff: {},
+    buildingSkins: {},
+    seederOwned: false,
+    seederActive: false,
+    wishlist: [],
     updatedAt: now,
   };
+}
+
+export function createNorthLocationEntities(): { mapSize: number; season: 'winter'; entities: WorldEntity[] } {
+  const mapSize = 18;
+  const now = Date.now();
+  const entities: WorldEntity[] = [];
+
+  // Winter outpost centered around Santa's house + Ranger cabin + Pond + Pine woods!
+  const santaDef = BUILDING_BY_ID.santahouse;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'santahouse', x: 7, y: 3,
+    sizeW: santaDef.sizeW, sizeH: santaDef.sizeH, constructed: true,
+    hitsDone: santaDef.hitsRequired, hitsRequired: santaDef.hitsRequired,
+    materialsAdded: { ...santaDef.materialsRequired }, lastCollectedAt: now - 3600_000,
+  });
+
+  const rangerDef = BUILDING_BY_ID.ranger;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'ranger', x: 4, y: 5,
+    sizeW: rangerDef.sizeW, sizeH: rangerDef.sizeH, constructed: true,
+    hitsDone: rangerDef.hitsRequired, hitsRequired: rangerDef.hitsRequired,
+    materialsAdded: { ...rangerDef.materialsRequired }, lastCollectedAt: now - 3600_000,
+  });
+
+  // Ice sculptures matching original Northern Lands / Lapland!
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'ice_fountain', x: 7, y: 8, sizeW: 2, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'ice_heart', x: 11, y: 6, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'ice_bear', x: 10, y: 9, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'ice_penguin', x: 5, y: 9, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'xmas_lamp', x: 6, y: 6, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'xmas_lamp', x: 11, y: 4, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('ani'), type: 'animal', kind: 'alpaca', x: 7, y: 10, sizeW: 1, sizeH: 1, stage: 'adult', fedCount: 11, readyAt: now - 1000, needsFeed: true });
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'bear', x: 12, y: 11, sizeW: 1, sizeH: 1, hp: 6, maxHp: 6, spawnedAt: now });
+
+  const reserved: WorldEntity[] = [
+    ...entities,
+    { id: '_res_north', type: 'decoration', kind: 'hay_bale', x: 4, y: 3, sizeW: 9, sizeH: 9 },
+  ];
+  const generated = spawnFrontierObstacles(reserved, mapSize).map((g) => ({
+    ...g,
+    kind: g.kind === 'cactus' || g.kind === 'flowers' || g.kind === 'grass' ? 'pine' : g.kind,
+  }));
+  for (const g of generated) {
+    if (!isTileOccupied(entities, g.x, g.y, 1, 1, mapSize)) entities.push(g);
+  }
+  return { mapSize, season: 'winter', entities };
 }

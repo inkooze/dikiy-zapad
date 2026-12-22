@@ -1433,3 +1433,722 @@ html, body, #root {
   flex-shrink: 0;
   border: 1.5px solid #fff;
 }
+
+/* =====================================================================
+   V4 PIXEL-AUTHENTIC SOCIAL QUANTUM CHROME (ui_help/008..014, magazin/002)
+   ===================================================================== */
+
+.sq-bare-img-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+  transition: transform 0.1s;
+}
+.sq-bare-img-btn:hover { transform: scale(1.06); }
+
+.sq-top-hud {
+  top: 6px;
+  left: 10px;
+  right: 10px;
+}
+
+.sq-hud-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 92px;
+  height: 28px;
+  padding: 0 7px 0 28px;
+  border-radius: 6px;
+  background: url('/assets/ui/sq/hud_plank.png') center / 100% 100% no-repeat;
+  border: 2px solid #2b1607;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 224, 170, 0.35);
+  color: #fff;
+  font-weight: 900;
+  font-size: 13.5px;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}
+.sq-hud-bar-wide { min-width: 148px; padding-right: 5px; }
+.sq-hud-bar-xp { min-width: 162px; padding-left: 6px; padding-right: 2px; }
+
+.winter .sq-hud-bar::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 12px;
+  right: 6px;
+  height: 7px;
+  border-radius: 8px 8px 3px 3px;
+  background: linear-gradient(180deg, #fff 0%, #d4ebf8 100%);
+  pointer-events: none;
+}
+
+.sq-hud-overflow-icon {
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 28px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
+  pointer-events: none;
+}
+
+.sq-hud-val {
+  flex: 1;
+  text-align: center;
+  letter-spacing: 0.2px;
+}
+
+.sq-hud-plus-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin-left: 2px;
+  width: 19px;
+  height: 19px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sq-hud-plus-btn img { width: 19px; height: 19px; object-fit: contain; }
+.sq-hud-plus-btn:hover { filter: brightness(1.15); transform: scale(1.08); }
+
+.sq-capsule-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 108px;
+  height: 17px;
+  border-radius: 5px;
+  background: #1f1108;
+  border: 1.5px solid #160a03;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sq-capsule-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  transition: width 0.25s ease;
+}
+.sq-capsule-fill.energy {
+  background: linear-gradient(180deg, #7be0ff 0%, #279be8 52%, #0e6cb5 100%);
+}
+.sq-capsule-fill.xp {
+  background: linear-gradient(180deg, #fff080 0%, #f5b518 55%, #c77b06 100%);
+}
+.sq-capsule-text {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+
+.sq-star-wrap {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  margin-right: -10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sq-star-wrap img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+.sq-star-wrap span {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 900;
+  color: #3d2100;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.sq-floppy-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  overflow: hidden;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+.sq-floppy-btn img { width: 100%; height: 100%; object-fit: cover; }
+.sq-floppy-btn:hover { transform: scale(1.08); }
+
+.sq-boost-shelf {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: url('/assets/ui/sq/hud_plank.png') center / 100% 100% no-repeat;
+  border: 2px solid #2b1607;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+.sq-boost-shelf img { width: 20px; height: 22px; object-fit: contain; }
+
+/* Left Quest Medallions */
+.sq-quest-medallion {
+  padding: 4px;
+  background: radial-gradient(circle at 35% 30%, #fffdf5 0%, #f1dfb5 70%, #c89d54 100%);
+  border: 3px solid #fff6dc;
+  box-shadow: 0 0 0 2.5px #593312, 0 4px 10px rgba(0, 0, 0, 0.42);
+}
+.sq-quest-medallion img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.sq-potions-popover {
+  position: absolute;
+  left: 62px;
+  bottom: 0;
+  background: #faf2dc;
+  border: 3px solid #6b3c17;
+  border-radius: 12px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.sq-potion-tile {
+  position: relative;
+  background: #fff9ea;
+  border: 2px solid #b58c52;
+  border-radius: 8px;
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.sq-potion-tile:disabled { opacity: 0.45; cursor: not-allowed; }
+.sq-potion-tile img { width: 34px; height: 40px; object-fit: contain; }
+.sq-potion-tile span { font-size: 10px; font-weight: 900; color: #3d2108; }
+
+/* Right Framed Side Buttons (Train / North) */
+.sq-framed-side-btn {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  padding: 3px;
+  border-radius: 9px;
+  background: url('/assets/ui/sq/hud_plank.png') center / cover no-repeat;
+  border: 2.5px solid #2b1607;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 170, 0.35), 0 3px 8px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.sq-framed-side-btn:hover { transform: scale(1.06); }
+.sq-framed-side-btn img { width: 36px; height: 32px; object-fit: contain; }
+.sq-framed-side-label {
+  font-size: 9px;
+  font-weight: 900;
+  color: #fff6dc;
+  text-shadow: 0 1px 2px #000;
+  line-height: 1;
+  margin-top: 1px;
+}
+
+/* Authentic 2x4 Metallic Settings Drawer (ui_help/008.jpg) */
+.sq-settings-drawer {
+  grid-template-columns: repeat(2, 36px);
+  gap: 3px;
+  padding: 5px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #5e6368 0%, #3d4145 100%);
+  border: 2px solid #222528;
+}
+.sq-drawer-img-btn {
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  overflow: hidden;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.08s, filter 0.12s;
+}
+.sq-drawer-img-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sq-drawer-img-btn:hover { filter: brightness(1.18); transform: scale(1.04); }
+.sq-drawer-img-btn.off { opacity: 0.5; filter: grayscale(0.6); }
+.sq-drawer-img-btn.active { box-shadow: 0 0 0 2px #ffd449 inset; }
+.sq-drawer-wide-btn {
+  padding: 3px 2px;
+  border-radius: 4px;
+  border: 1.5px solid #202326;
+  background: linear-gradient(180deg, #6f757c 0%, #44494e 100%);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.sq-drawer-wide-btn:hover { filter: brightness(1.15); }
+
+/* Authentic Bottom Neighbor Dock (ui_help/008.jpg!) */
+.sq-neighbor-dock {
+  position: fixed;
+  bottom: 6px;
+  left: 10px;
+  right: 148px;
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  z-index: 35;
+  pointer-events: auto;
+}
+.sq-neighbor-rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 6px 0 38px;
+  background: url('/assets/ui/sq/hud_plank.png') center / 100% 100% no-repeat;
+  border: 2.5px solid #2b1607;
+  border-radius: 8px 8px 0 0;
+  position: relative;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.sq-neighbor-dock.collapsed .sq-neighbor-rail {
+  border-radius: 8px;
+}
+.sq-weather-badge {
+  position: absolute;
+  left: 2px;
+  top: -6px;
+  width: 32px;
+  height: 30px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1.5px solid #2b1607;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+.sq-weather-badge img { width: 100%; height: 100%; object-fit: cover; }
+.sq-rancher-rail-name {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff6dc;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+}
+.sq-rail-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 170px;
+}
+.sq-rail-search-wrap input {
+  width: 100%;
+  height: 19px;
+  border-radius: 10px;
+  border: 1.5px solid #2b1607;
+  background: #4e2d13;
+  color: #fff8e2;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 20px 0 8px;
+  outline: none;
+  user-select: text;
+}
+.sq-rail-search-wrap input::placeholder { color: #d1b48c; }
+.sq-rail-search-wrap button {
+  position: absolute;
+  right: 4px;
+  background: transparent;
+  border: none;
+  color: #ffe8a3;
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.sq-collapse-tab {
+  margin-left: auto;
+  width: 30px;
+  height: 20px;
+  border-radius: 5px;
+  background: url('/assets/ui/sq/hud_plank.png') center / cover no-repeat;
+  border: 1.5px solid #2b1607;
+  color: #ffe8a3;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sq-neighbor-tray {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 82px;
+  padding: 5px 6px;
+  background: repeating-linear-gradient(180deg, #6b3d1b 0px, #7f4a22 14px, #583114 24px);
+  border: 2.5px solid #2b1607;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.sq-rail-arrow {
+  width: 22px;
+  height: 58px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #a66936 0%, #683b18 100%);
+  border: 2px solid #2b1607;
+  color: #ffe8a3;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sq-rail-arrow:hover { filter: brightness(1.12); }
+.sq-neighbor-cards {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  flex: 1;
+}
+.sq-neighbor-cards::-webkit-scrollbar { display: none; }
+.sq-neighbor-card {
+  flex: 0 0 74px;
+  height: 70px;
+}
+
+/* Splash Bottom Ribbon (keeps logo 100% visible!) */
+.sq-splash-ribbon {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(250, 240, 214, 0.96) 0%, rgba(232, 206, 152, 0.96) 100%);
+  border: 4px solid #6b3c17;
+  border-radius: 14px;
+  padding: 10px 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.52);
+  max-width: 94vw;
+}
+
+/* Shop Modal — Real Vertical Plank Wall & 9 Icon Tabs (magazin/002.jpg) */
+.sq-shop-frame {
+  border-color: #5b3112;
+  background: #6b3f1c;
+}
+.sq-shop-icon-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 10px 0;
+  background: repeating-linear-gradient(90deg, #8b5629 0px, #9e6533 22px, #7a4820 44px);
+  border-bottom: 3px solid #3c1f0a;
+  overflow-x: auto;
+}
+.sq-icon-tab {
+  position: relative;
+  width: 48px;
+  height: 44px;
+  border-radius: 8px 8px 0 0;
+  border: 2px solid #4a2810;
+  border-bottom: none;
+  background: rgba(246, 232, 198, 0.55);
+  padding: 2px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.08s;
+}
+.sq-icon-tab img {
+  width: 38px;
+  height: 36px;
+  object-fit: contain;
+}
+.sq-icon-tab.active {
+  background: #fbf3df;
+  transform: translateY(2px);
+  height: 48px;
+  border-color: #2c1608;
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.25);
+}
+.sq-subtab-row {
+  display: flex;
+  gap: 6px;
+  padding: 6px 14px;
+  background: rgba(58, 30, 10, 0.45);
+  border-bottom: 2px solid #2e1607;
+}
+.sq-subtab-btn {
+  padding: 3px 12px;
+  border-radius: 6px;
+  border: 2px solid #2b1607;
+  background: linear-gradient(180deg, #b87c42 0%, #834e1f 100%);
+  color: #fff6dc;
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sq-subtab-btn.active {
+  background: linear-gradient(180deg, #f0483e 0%, #a81c16 100%);
+  border-color: #fff2d6;
+}
+.sq-plank-body {
+  background: url('/assets/ui/sq/shop_plank_bg.jpg') center top / cover repeat-y;
+  padding: 14px 16px;
+}
+.sq-crate-body {
+  background: url('/assets/ui/sq/storage_crate_bg.jpg') center / cover repeat-y;
+  padding: 14px 16px;
+}
+.sq-workshop-body {
+  background: url('/assets/ui/sq/workshop_plank_bg.jpg') center / cover repeat-y;
+  padding: 14px 16px;
+}
+.sq-close-x-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sq-close-x-btn img { width: 100%; height: 100%; object-fit: contain; }
+.sq-close-x-btn:hover { transform: scale(1.08); }
+
+.sq-wishlist-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(94, 56, 24, 0.88);
+  border-bottom: 2.5px solid #2b1607;
+  color: #fff4d4;
+  font-weight: 900;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.sq-wish-pent {
+  width: 30px;
+  height: 30px;
+  background: #2b1608;
+  border: 2px solid #8c5a2b;
+  clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sq-qty-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  margin: 2px 0;
+}
+.sq-qty-stepper button {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1.5px solid #6b421c;
+  background: #e6d1a4;
+  font-weight: 900;
+  cursor: pointer;
+  padding: 0;
+}
+.sq-qty-stepper span {
+  min-width: 28px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 12px;
+  background: #fff;
+  border: 1.5px solid #9d7441;
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.sq-tooltip-footer {
+  padding: 7px 14px;
+  background: #dff1ff;
+  border-top: 2.5px solid #2a4359;
+  color: #162a3d;
+  font-weight: 800;
+  font-size: 12.5px;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Authentic Stacked Wooden-Plank Context Menu (taverna/007.jpg & pekarnya/007.jpg!) */
+.sq-ctx-menu, .sq-tool-popover {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 172px;
+  z-index: 120;
+  pointer-events: auto;
+}
+.sq-tool-popover {
+  position: absolute;
+  bottom: 124px;
+  right: 128px;
+}
+.sq-ctx-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: linear-gradient(180deg, #f0dcad 0%, #cfb073 100%);
+  border: 2.5px solid #4a2a12;
+  border-radius: 6px;
+  color: #2c1708;
+  font-family: inherit;
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 3px 6px rgba(0, 0, 0, 0.4);
+  text-align: left;
+  transition: transform 0.08s, filter 0.1s;
+}
+.sq-ctx-btn:hover {
+  filter: brightness(1.08);
+  border-color: #ffd449;
+  transform: translateX(2px);
+}
+.sq-ctx-btn.danger {
+  background: linear-gradient(180deg, #f8d4c8 0%, #e0a496 100%);
+}
+.sq-ctx-btn img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* Authentic 3-button Radial Hold-Click Menu (ui_help/013..014.jpg) */
+.sq-radial-menu {
+  position: fixed;
+  z-index: 125;
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  transform: translate(-50%, -110%);
+}
+.sq-radial-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+  transition: transform 0.1s;
+}
+.sq-radial-btn:nth-child(2) { transform: translateY(-16px); }
+.sq-radial-btn:hover { transform: scale(1.12); }
+.sq-radial-btn:nth-child(2):hover { transform: translateY(-16px) scale(1.12); }
+.sq-radial-btn img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Quick Seed Bar when clicking empty plowed plot! */
+.sq-quick-seed-bar {
+  position: fixed;
+  bottom: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: url('/assets/ui/sq/hud_plank.png') center / 100% 100% no-repeat;
+  border: 3px solid #2b1607;
+  border-radius: 12px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 95;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  max-width: 92vw;
+  overflow-x: auto;
+}
+.sq-quick-seed-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 7px;
+  min-width: 58px;
+  border-radius: 8px;
+  border: 2px solid #9d7441;
+  background: #fff9ea;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 900;
+  color: #3d2108;
+}
+.sq-quick-seed-btn:hover:not(:disabled) { border-color: #2f9b1a; transform: translateY(-2px); }
+.sq-quick-seed-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.sq-quick-seed-btn img { width: 32px; height: 32px; object-fit: contain; }
+
+/* Workshop Recipe Row (traps/009.jpg!) */
+.sq-recipe-row {
+  display: grid;
+  grid-template-columns: 1fr 28px 1fr 28px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sq-recipe-op {
+  font-size: 28px;
+  font-weight: 900;
+  color: #fff6dc;
+  text-align: center;
+  text-shadow: 0 2px 3px #000;
+}
+
+/* Action Queue Pill */
+.sq-queue-chip {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(42, 24, 10, 0.88);
+  border: 2px solid #ffd449;
+  border-radius: 10px;
+  padding: 4px 12px;
+  color: #fff6dc;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 48;
+}

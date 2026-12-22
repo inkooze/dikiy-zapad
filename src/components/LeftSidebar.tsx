@@ -11,6 +11,24 @@ interface LeftSidebarProps {
   onUsePotion: (potionId: string) => void;
 }
 
+const QUEST_ICON_MAP: Record<string, string> = {
+  masha: '/assets/ui/portrait_masha_summer.png',
+  sheriff: '/assets/icons/bldg_sheriff.png',
+  trader: '/assets/icons/bldg_rynok.png',
+  hunter: '/assets/ui/sq/mat_hook.png',
+};
+
+function getQuestMedallionImg(qId: string, giver: string): string {
+  if (qId.includes('crop') || qId.includes('clover') || qId.includes('harvest')) return '/assets/icons/crop_clover.png';
+  if (qId.includes('post') || qId.includes('pochta')) return '/assets/icons/bldg_pochta.png';
+  if (qId.includes('wolf') || qId.includes('pred')) return '/assets/vk/pred_boar.png';
+  if (qId.includes('tree') || qId.includes('wood')) return '/assets/icons/tree_apple.png';
+  if (qId.includes('cow') || qId.includes('animal') || qId.includes('chicken')) return '/assets/icons/ani_chicken.png';
+  if (qId.includes('build') || qId.includes('barn') || qId.includes('ambar')) return '/assets/icons/bldg_ambar.png';
+  if (qId.includes('winter') || qId.includes('snow')) return '/assets/ui/portrait_masha_winter.png';
+  return QUEST_ICON_MAP[giver] ?? '/assets/ui/portrait_masha_summer.png';
+}
+
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   ranch,
   onOpenFarmerPath,
@@ -32,17 +50,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
   return (
     <div className="left-sidebar">
-      {/* Real Original Red ? Book from Screenshot 6! */}
+      {/* Real Original Red ? Book from Screenshot 6 */}
       <button
         onClick={onOpenFarmerPath}
-        title="Путь фермера — задания и награды"
-        style={{
-          background: 'transparent',
-          border: 'none',
-          padding: 0,
-          cursor: 'pointer',
-          filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.45))',
-        }}
+        title="Путь фермера — главы и награды"
+        className="sq-bare-img-btn"
       >
         <img src="/assets/ui/ui_book.png" alt="Путь фермера" style={{ width: 52, height: 48, objectFit: 'contain' }} />
       </button>
@@ -57,11 +69,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         return (
           <button
             key={q.id}
-            className={`quest-circle ${ready ? 'ready' : ''}`}
+            className={`quest-circle sq-quest-medallion ${ready ? 'ready' : ''}`}
             onClick={() => onOpenQuest(q.id)}
             title={q.title}
           >
-            {q.icon}
+            <img src={getQuestMedallionImg(q.id, q.giver)} alt={q.title} />
             {ready && <span className="badge-dot" style={{ background: '#2f9b1a' }}>✓</span>}
           </button>
         );
@@ -72,44 +84,28 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       )}
 
       <button
-        className={`quest-circle ${canClaimDaily ? 'ready' : ''}`}
+        className={`quest-circle sq-quest-medallion ${canClaimDaily ? 'ready' : ''}`}
         onClick={onOpenDaily}
         title="Ежедневный бонус (5-й день = Агробакс!)"
         style={{ marginTop: 2 }}
       >
-        🎁
-        <span className="badge-dot" style={{ background: canClaimDaily ? '#e52521' : '#8c5a2b' }}>
+        <img src="/assets/ui/sq/tab_extra.png" alt="Подарок дня" />
+        <span className="badge-dot" style={{ background: canClaimDaily ? '#e52521' : '#74441f' }}>
           д.{ranch.dailyStreak.day}
         </span>
       </button>
 
-      {/* Authentic 6-Potion Boost Flask Button! */}
       <button
-        className="quest-circle"
+        className="quest-circle sq-quest-medallion"
         onClick={() => setShowPotions((p) => !p)}
         title="Зелья-усилители (Дом пчеловода)"
-        style={{ padding: 4 }}
       >
-        <img src="/assets/ui/potion_luck.png" alt="Зелья" style={{ width: 34, height: 34, objectFit: 'contain' }} />
+        <img src="/assets/ui/potion_luck.png" alt="Зелья" />
         {totalPotions > 0 && <span className="badge-dot" style={{ background: '#7c3aed' }}>{totalPotions}</span>}
       </button>
 
       {showPotions && (
-        <div
-          style={{
-            position: 'absolute',
-            left: 62,
-            bottom: 0,
-            background: '#faf2dc',
-            border: '3px solid #6b3c17',
-            borderRadius: 12,
-            padding: 8,
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 56px)',
-            gap: 6,
-            boxShadow: '0 6px 18px rgba(0,0,0,0.45)',
-          }}
-        >
+        <div className="sq-potions-popover">
           {POTIONS.map((p) => {
             const qty = ranch.boosts?.[p.id] ?? 0;
             return (
@@ -118,18 +114,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 disabled={qty < 1}
                 onClick={() => { onUsePotion(p.id); setShowPotions(false); }}
                 title={`${p.name}: ${p.desc}`}
-                style={{
-                  position: 'relative',
-                  background: '#fff9ea',
-                  border: '2px solid #b58c52',
-                  borderRadius: 8,
-                  padding: 4,
-                  cursor: qty > 0 ? 'pointer' : 'not-allowed',
-                  opacity: qty > 0 ? 1 : 0.45,
-                }}
+                className="sq-potion-tile"
               >
-                <img src={p.icon} alt={p.name} style={{ width: 36, height: 42, objectFit: 'contain' }} />
-                <div style={{ fontSize: 10, fontWeight: 900 }}>×{qty}</div>
+                <img src={p.icon} alt={p.name} />
+                <span>×{qty}</span>
               </button>
             );
           })}

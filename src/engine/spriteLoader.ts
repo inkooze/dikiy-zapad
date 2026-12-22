@@ -19,9 +19,21 @@ const VK_BUILDINGS = [
   'ambar', 'magazin', 'lachuga', 'pochta', 'rynok', 'fishpond', 'taverna',
   'sheriff', 'zooshop', 'tir', 'pekarnya', 'sheepfarm', 'saray', 'kuznitsa',
   'plotnik', 'povozka', 'greenhouse', 'beekeeper', 'academy', 'atelier', 'zemlya',
+  'ranger', 'workshop',
 ];
 
-const VK_MISC = ['bldg_scaffolding', 'pred_mole', 'pred_boar', 'grass_tile', 'avatar_cowgirl_vk'];
+const VK_SKINS = [
+  'ambar_classic', 'ambar_yellow', 'ambar_log',
+  'lachuga_wood', 'lachuga_modern', 'lachuga_brick',
+  'magazin_classic', 'magazin_green', 'magazin_red',
+  'povozka_mint', 'povozka_old',
+];
+
+const VK_MISC = [
+  'bldg_scaffolding', 'pred_mole', 'pred_boar', 'grass_tile',
+  'avatar_cowgirl_vk', 'avatar_cowboy_clean',
+  'obs_wild_pine', 'obs_wild_pine_alt', 'obs_wild_pine_snow', 'obs_wild_oak', 'obs_wild_berry', 'obs_wild_mushroom',
+];
 
 // Verified clean legacy sprites from public/assets/orig/
 export const ORIGINAL_SPRITES = [
@@ -98,6 +110,9 @@ export function preloadGameAssets(): Promise<void> {
     }
     for (const name of VK_MISC) {
       tasks.push(loadOne(`vk/${name}`, `/assets/vk/${name}.png`));
+    }
+    for (const skin of VK_SKINS) {
+      tasks.push(loadOne(`vk/skins/${skin}`, `/assets/vk/skins/${skin}.png`));
     }
     // 5. Verified clean legacy sprites
     for (const key of ORIGINAL_SPRITES) {

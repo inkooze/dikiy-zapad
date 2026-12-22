@@ -1258,8 +1258,6 @@ export function drawFence(
   connectW: boolean
 ) {
   const isBrick = kind === 'fence_brick';
-  const postCol = isBrick ? '#9e4c36' : '#8b572a';
-  const railCol = isBrick ? '#735334' : '#b87f44';
 
   const dirs: Array<[boolean, number, number]> = [
     [connectN, cx + TILE_W * 0.25, cy - TILE_H * 0.25],
@@ -1268,21 +1266,104 @@ export function drawFence(
     [connectW, cx - TILE_W * 0.25, cy - TILE_H * 0.25],
   ];
   const any = connectN || connectE || connectS || connectW;
+
+  // Ground contact shadow
+  ctx.save();
+  ctx.fillStyle = 'rgba(20, 32, 10, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 2, isBrick ? 12 : 9, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   for (const [on, tx, ty] of dirs) {
     if (!on && any) continue;
     if (!any && !(tx > cx && ty > cy)) continue;
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 5;
+
+    // Shadow on ground along rail
+    ctx.strokeStyle = 'rgba(20, 32, 10, 0.2)';
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(cx, cy - 12); ctx.lineTo(tx, ty - 12);
-    ctx.moveTo(cx, cy - 22); ctx.lineTo(tx, ty - 22);
+    ctx.moveTo(cx, cy + 2);
+    ctx.lineTo(tx, ty + 2);
     ctx.stroke();
-    ctx.strokeStyle = railCol; ctx.lineWidth = 3;
-    ctx.stroke();
+
+    if (isBrick) {
+      // Rich arched wrought-wood & brick estate fence (matches original Screenshot 5!)
+      const mx = (cx + tx) / 2;
+      const my = (cy + ty) / 2;
+      // Bottom horizontal beam
+      ctx.strokeStyle = '#3b210e';
+      ctx.lineWidth = 6.5;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 5); ctx.lineTo(tx, ty - 5); ctx.stroke();
+      ctx.strokeStyle = '#9c6633';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      // Arched top rail
+      ctx.strokeStyle = '#3b210e';
+      ctx.lineWidth = 6.5;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 22); ctx.quadraticCurveTo(mx, my - 30, tx, ty - 22); ctx.stroke();
+      ctx.strokeStyle = '#b97e42';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      // Vertical slats
+      for (const f of [0.25, 0.5, 0.75]) {
+        const sx = cx + (tx - cx) * f;
+        const sy = cy + (ty - cy) * f;
+        const topOff = 22 + Math.sin(f * Math.PI) * 5;
+        ctx.strokeStyle = '#3b210e';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(sx, sy - 4); ctx.lineTo(sx, sy - topOff); ctx.stroke();
+        ctx.strokeStyle = '#a87039';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    } else {
+      // Shaded 3D wooden split-rail ranch fence (matches original Screenshot 4!)
+      for (const off of [9, 20]) {
+        ctx.strokeStyle = '#2d1709';
+        ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(cx, cy - off); ctx.lineTo(tx, ty - off); ctx.stroke();
+        ctx.strokeStyle = '#9e622d';
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
+        ctx.strokeStyle = '#cc9252';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(cx, cy - off - 1); ctx.lineTo(tx, ty - off - 1); ctx.stroke();
+      }
+    }
   }
-  // Center post
-  ctx.fillStyle = postCol; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.6;
-  ctx.fillRect(cx - (isBrick ? 6 : 4), cy - 28, isBrick ? 12 : 8, 30);
-  ctx.strokeRect(cx - (isBrick ? 6 : 4), cy - 28, isBrick ? 12 : 8, 30);
+
+  // 3D Center Post
+  if (isBrick) {
+    // Brick pillar with left/right shading + stone cap
+    ctx.fillStyle = '#9c523c';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx - 7, cy - 2); ctx.lineTo(cx, cy + 2); ctx.lineTo(cx, cy - 28); ctx.lineTo(cx - 7, cy - 32); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#753928';
+    ctx.beginPath(); ctx.moveTo(cx + 7, cy - 2); ctx.lineTo(cx, cy + 2); ctx.lineTo(cx, cy - 28); ctx.lineTo(cx + 7, cy - 32); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Horizontal mortar lines
+    ctx.strokeStyle = '#ccb69f';
+    ctx.lineWidth = 1;
+    for (let y = 7; y <= 25; y += 6) {
+      ctx.beginPath(); ctx.moveTo(cx - 6, cy - y - 2); ctx.lineTo(cx, cy - y + 1); ctx.lineTo(cx + 6, cy - y - 2); ctx.stroke();
+    }
+    // Stone pillar cap
+    drawDiamond(ctx, cx, cy - 32, 18, 9, '#d1b58e', OUTLINE, 1.4);
+  } else {
+    // Rounded 3D timber post
+    ctx.fillStyle = '#8b5224';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(cx - 4.5, cy - 28, 9, 30);
+    ctx.fillStyle = '#b97e42';
+    ctx.fillRect(cx - 3.5, cy - 27, 4, 28);
+    ctx.strokeRect(cx - 4.5, cy - 28, 9, 30);
+    ctx.fillStyle = '#d49d61';
+    ctx.beginPath(); ctx.ellipse(cx, cy - 28, 4.5, 2.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function drawAvatar(

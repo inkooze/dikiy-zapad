@@ -62,12 +62,30 @@ export interface WorldEntity {
   hitsRequired?: number;
   materialsAdded?: Record<string, number>;
   lastCollectedAt?: number;
+  skinId?: string;
 
   // Predator
   spawnedAt?: number;
 
   // Decoration / Statue
   statueTier?: 'bronze' | 'silver' | 'gold';
+}
+
+export type LocationId = 'main' | 'north';
+
+export interface SavedLocation {
+  mapSize: number;
+  season: Season;
+  entities: WorldEntity[];
+}
+
+export interface ActionQueueItem {
+  id: string;
+  entityId: string;
+  tx: number;
+  ty: number;
+  kind: 'interact' | 'hammer' | 'plow' | 'plant';
+  cropId?: string;
 }
 
 export type LootKind =
@@ -209,6 +227,20 @@ export interface RanchState {
   stats: Record<string, number>;
   sound: { musicVol: number; sfxVol: number; muted: boolean };
   animationsEnabled?: boolean;
+  // v4 Deep 2010 Social Quantum State
+  activeLocation?: LocationId;
+  locations?: Partial<Record<LocationId, SavedLocation>>;
+  equippedOutfit?: string;
+  unlockedOutfits?: string[];
+  craftedItems?: Record<string, number>;
+  meals?: Record<string, number>;
+  academyLessons?: Record<string, number>;
+  atelierStaff?: Record<string, string>;
+  buildingSkins?: Record<string, string>;
+  manualMasteryBoost?: { mult: number; until: number };
+  seederOwned?: boolean;
+  seederActive?: boolean;
+  wishlist?: string[];
   updatedAt: number;
 }
 
@@ -312,7 +344,7 @@ export interface BuildingDef {
   sprite: string;
   perkText: string;
   icon?: string;
-  opensModal?: 'shooting' | 'fishing' | 'poker' | 'trading' | 'neighbors' | 'storage';
+  opensModal?: 'shooting' | 'fishing' | 'poker' | 'trading' | 'neighbors' | 'storage' | 'ranch' | 'atelier' | 'academy' | 'workshop';
 }
 
 export interface DecorationDef {
@@ -349,8 +381,76 @@ export interface MaterialDef {
   id: string;
   name: string;
   icon: string;
+  img?: string;
   coinPrice: number;
   sourceHint: string;
+}
+
+export interface MealDef {
+  id: string;
+  name: string;
+  energy: number;
+  icon: string;
+  coinSell: number;
+  desc: string;
+}
+
+export interface CraftIngredient {
+  kind: 'resource' | 'material' | 'crafted' | 'inventory';
+  id: string;
+  name: string;
+  qty: number;
+  icon?: string;
+  buckBuy?: number;
+}
+
+export interface CraftRecipeDef {
+  id: string;
+  buildingId: string;
+  outputKind: 'crafted' | 'material' | 'meal' | 'potion' | 'seeder';
+  outputId: string;
+  outputName: string;
+  outputQty: number;
+  outputIcon: string;
+  ing1: CraftIngredient;
+  ing2: CraftIngredient;
+  xpReward: number;
+  coinBonus?: number;
+}
+
+export interface AcademyLessonDef {
+  id: string;
+  name: string;
+  icon: string;
+  maxLevel: number;
+  baseCoinCost: number;
+  bonusText: string;
+}
+
+export interface AtelierRoleDef {
+  id: string;
+  title: string;
+  icon: string;
+  perk: string;
+  hireCoins: number;
+}
+
+export interface AvatarOutfitDef {
+  id: string;
+  name: string;
+  gender: AvatarGender;
+  sprite: string;
+  coinCost: number;
+  filter?: string;
+  desc: string;
+}
+
+export interface BuildingSkinDef {
+  id: string;
+  buildingId: string;
+  name: string;
+  sprite: string;
+  coinCost: number;
 }
 
 export interface CollectionItemDef {

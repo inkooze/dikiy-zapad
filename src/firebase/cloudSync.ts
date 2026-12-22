@@ -17,15 +17,31 @@ import {
 import type { GiftItem, NeighborProfile, RanchState } from '../game/types';
 import { auth, db, isCloudConfigured } from './config';
 
-const LOCAL_SAVE_KEY = 'dikiy_zapad_save_v3';
+const LOCAL_SAVE_KEY = 'dikiy_zapad_save_v4';
+const LEGACY_SAVE_KEY = 'dikiy_zapad_save_v3';
+
+export function migrateStateDefaults(s: RanchState): RanchState {
+  if (!s.activeLocation) s.activeLocation = 'main';
+  if (!s.locations) s.locations = {};
+  if (!s.equippedOutfit) s.equippedOutfit = s.avatarGender === 'cowgirl' ? 'cowgirl_classic' : 'cowboy_classic';
+  if (!s.unlockedOutfits) s.unlockedOutfits = ['cowboy_classic', 'cowgirl_classic'];
+  if (!s.craftedItems) s.craftedItems = { fire: 2, pin: 1 };
+  if (!s.meals) s.meals = { breakfast: 3, lunch: 2, dinner: 1 };
+  if (!s.academyLessons) s.academyLessons = {};
+  if (!s.atelierStaff) s.atelierStaff = {};
+  if (!s.buildingSkins) s.buildingSkins = {};
+  if (s.animationsEnabled === undefined) s.animationsEnabled = true;
+  if (!s.wishlist) s.wishlist = [];
+  return s;
+}
 
 export function loadLocalSave(): RanchState | null {
   try {
-    const raw = localStorage.getItem(LOCAL_SAVE_KEY);
+    const raw = localStorage.getItem(LOCAL_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as RanchState;
     if (!parsed || !parsed.entities || !parsed.resources) return null;
-    return parsed;
+    return migrateStateDefaults(parsed);
   } catch {
     return null;
   }

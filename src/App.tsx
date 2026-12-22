@@ -3,13 +3,18 @@ import { soundEngine } from './audio/soundEngine';
 import { IsoCanvas, type IsoCanvasHandle } from './engine/IsoCanvas';
 import { preloadGameAssets } from './engine/spriteLoader';
 import {
+  ACADEMY_LESSONS,
   ANIMAL_BY_ID,
+  ATELIER_ROLES,
+  AVATAR_OUTFITS,
   BUILDING_BY_ID,
+  BUILDING_SKINS,
   CROP_BY_ID,
   DAILY_REWARDS,
   DECORATION_BY_ID,
   MASTERIES,
   MATERIAL_BY_ID,
+  MEAL_BY_ID,
   POTIONS,
   SHOP_EXTRAS,
   SPEED_CONFIG,
@@ -26,6 +31,8 @@ import {
   claimFarmerChapter,
   claimQuestReward,
   cloneState,
+  collectBuildingIncome,
+  craftRecipeInState,
   evaluateQuests,
   expandTerritory,
   finishBuildingWithBucks,
@@ -42,8 +49,10 @@ import {
 import { buildNpcNeighbors } from './game/neighbors';
 import { QUEST_BY_ID } from './game/quests';
 import type {
+  ActionQueueItem,
   AvatarGender,
   FloatingText,
+  LocationId,
   LootDrop,
   NeighborProfile,
   PlacementMode,
@@ -51,7 +60,7 @@ import type {
   ToolMode,
   WorldEntity,
 } from './game/types';
-import { createStarterRanch, genId, generateTrainCrates } from './game/worldGen';
+import { createNorthLocationEntities, createStarterRanch, genId, generateTrainCrates } from './game/worldGen';
 import {
   claimCloudInboxGifts,
   clearLocalSave,
@@ -66,6 +75,7 @@ import {
 } from './firebase/cloudSync';
 import { isCloudConfigured } from './firebase/config';
 
+import { BuildingContextMenu, QuickSeedBar, RadialHoldMenu } from './components/EntityContextMenu';
 import { LeftSidebar } from './components/LeftSidebar';
 import { NeighborBar } from './components/NeighborBar';
 import { RightSidebar } from './components/RightSidebar';
@@ -74,6 +84,9 @@ import { ToastLayer, type ToastMessage } from './components/ToastLayer';
 import { TopHud } from './components/TopHud';
 import { VisitingBanner } from './components/VisitingBanner';
 
+import { AcademyModal } from './components/modals/AcademyModal';
+import { AtelierModal } from './components/modals/AtelierModal';
+import { BuildingStyleModal } from './components/modals/BuildingStyleModal';
 import { ConstructionModal } from './components/modals/ConstructionModal';
 import { DailyBonusModal } from './components/modals/DailyBonusModal';
 import { FarmerPathModal } from './components/modals/FarmerPathModal';
@@ -81,10 +94,12 @@ import { InviteNeighborModal } from './components/modals/InviteNeighborModal';
 import { MashaDialogModal } from './components/modals/MashaDialogModal';
 import { MarketModal } from './components/modals/MarketModal';
 import { MasteryModal } from './components/modals/MasteryModal';
+import { RanchHubModal } from './components/modals/RanchHubModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { StorageCollectionsModal } from './components/modals/StorageCollectionsModal';
 import { TradingQuarterModal } from './components/modals/TradingQuarterModal';
 import { TrainModal } from './components/modals/TrainModal';
+import { WorkshopModal } from './components/modals/WorkshopModal';
 
 import { FishingModal } from './components/minigames/FishingModal';
 import { PokerModal } from './components/minigames/PokerModal';
@@ -107,7 +122,12 @@ type ActiveModal =
   | { type: 'fishing' }
   | { type: 'quest'; questId: string }
   | { type: 'predatorWarn'; entityId: string; extraEnergy: number; predatorName: string }
-  | { type: 'levelUp'; level: number };
+  | { type: 'levelUp'; level: number }
+  | { type: 'workshop'; buildingId: string }
+  | { type: 'ranchHub' }
+  | { type: 'atelier' }
+  | { type: 'academy' }
+  | { type: 'buildingStyle'; entityId: string };
 
 export function App() {
   const canvasRef = useRef<IsoCanvasHandle | null>(null);
@@ -121,6 +141,13 @@ export function App() {
   const [toolMode, setToolMode] = useState<ToolMode>('cursor');
   const [placement, setPlacement] = useState<PlacementMode | null>(null);
   const [modal, setModal] = useState<ActiveModal>(null);
+
+  // v4 Action Queue, Building Context Menu, Hold Radial Menu & Quick Seed Bar
+  const [actionQueue, setActionQueue] = useState<ActionQueueItem[]>([]);
+  const [activeProgress, setActiveProgress] = useState<{ entityId: string; progress: number; label: string } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ entityId: string; x: number; y: number } | null>(null);
+  const [radialMenu, setRadialMenu] = useState<{ x: number; y: number } | null>(null);
+  const [quickSeedPlotId, setQuickSeedPlotId] = useState<string | null>(null);
 
   const [lootDrops, setLootDrops] = useState<LootDrop[]>([]);
   const [floatingTexts, setFloatingTexts] = useState<FloatingText[]>([]);
@@ -356,8 +383,77 @@ export function App() {
     }
   };
 
-  const handleEntityClick = (entity: WorldEntity) => {
+  // Action Queue processor — farmer walks to target, fills authentic brown progress bar, executes action!
+  useEffect(() => {
+    if (!entered || !ranch || actionQueue.length === 0) {
+      setActiveProgress(null);
+      return;
+    }
+    const head = actionQueue[0];
+    const durationMs = (ranch.activeBoosts?.lightCharges ?? 0) > 0 ? 130 : 420;
+    const startTs = performance.now();
+    let raf = 0;
+
+    const tick = (ts: number) => {
+      const p = Math.min(1, (ts - startTs) / durationMs);
+      setActiveProgress({ entityId: head.entityId, progress: p, label: head.kind === 'hammer' ? 'Строю' : 'Работаю' });
+      if (p >= 1) {
+        setActiveProgress(null);
+        let openModalAfter: ActiveModal = null;
+        mutateRanch((s, bus) => {
+          if ((s.activeBoosts?.lightCharges ?? 0) > 0) {
+            s.activeBoosts.lightCharges = Math.max(0, (s.activeBoosts.lightCharges ?? 1) - 1);
+          }
+          if (head.kind === 'hammer') {
+            buildHammerStep(s, head.entityId, bus);
+          } else {
+            const res = interactWithEntity(s, head.entityId, bus, false);
+            if (res.needsWarning) {
+              openModalAfter = {
+                type: 'predatorWarn',
+                entityId: head.entityId,
+                extraEnergy: res.needsWarning.extraEnergy,
+                predatorName: res.needsWarning.predator.kind,
+              };
+            }
+          }
+        });
+        if (openModalAfter) {
+          setModal(openModalAfter);
+          setActionQueue([]);
+        } else {
+          setActionQueue((q) => q.slice(1));
+        }
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actionQueue[0]?.id, entered]);
+
+  const openBuildingInterior = (kind: string) => {
+    const def = BUILDING_BY_ID[kind];
+    const m = def?.opensModal;
+    if (m === 'shooting') setModal({ type: 'shooting' });
+    else if (m === 'fishing') setModal({ type: 'fishing' });
+    else if (m === 'poker') setModal({ type: 'poker' });
+    else if (m === 'trading') setModal({ type: 'trading' });
+    else if (m === 'storage') setModal({ type: 'storage', tab: 'storage' });
+    else if (m === 'neighbors') setModal({ type: 'invite' });
+    else if (m === 'ranch') setModal({ type: 'ranchHub' });
+    else if (m === 'atelier') setModal({ type: 'atelier' });
+    else if (m === 'academy') setModal({ type: 'academy' });
+    else if (m === 'workshop') setModal({ type: 'workshop', buildingId: kind });
+  };
+
+  const handleEntityClick = (entity: WorldEntity, sx: number, sy: number) => {
     if (!ranch) return;
+    setContextMenu(null);
+    setRadialMenu(null);
+    setQuickSeedPlotId(null);
+
     if (visitingNeighbor) {
       handleNeighborHelp(entity);
       return;
@@ -434,30 +530,40 @@ export function App() {
       return;
     }
 
-    // Normal interaction!
-    let nextModal: ActiveModal = null;
-    mutateRanch((s, bus) => {
-      const res = interactWithEntity(s, entity.id, bus, false);
-      if (res.needsWarning) {
-        nextModal = {
-          type: 'predatorWarn',
-          entityId: entity.id,
-          extraEnergy: res.needsWarning.extraEnergy,
-          predatorName: res.needsWarning.predator.kind,
-        };
-      } else if (res.openConstruction) {
-        nextModal = { type: 'construction', entityId: res.openConstruction.id };
-      } else if (res.openBuildingModal) {
-        const m = res.openBuildingModal;
-        if (m === 'shooting') nextModal = { type: 'shooting' };
-        else if (m === 'fishing') nextModal = { type: 'fishing' };
-        else if (m === 'poker') nextModal = { type: 'poker' };
-        else if (m === 'trading') nextModal = { type: 'trading' };
-        else if (m === 'storage') nextModal = { type: 'storage', tab: 'storage' };
-        else if (m === 'neighbors') setModal({ type: 'invite' });
+    // Authentic Phase 1 direct map hammering on unfinished scaffolding!
+    if (entity.type === 'building' && !entity.constructed) {
+      const def = BUILDING_BY_ID[entity.kind];
+      const reqHits = entity.hitsRequired ?? def?.hitsRequired ?? 4;
+      if ((entity.hitsDone ?? 0) < reqHits) {
+        setActionQueue((prev) => {
+          if (prev.length >= 10) return prev;
+          return [...prev, { id: genId('aq'), entityId: entity.id, tx: entity.x + entity.sizeW / 2, ty: entity.y + entity.sizeH + 0.25, kind: 'hammer' }];
+        });
+      } else {
+        setModal({ type: 'construction', entityId: entity.id });
       }
+      return;
+    }
+
+    // Authentic wooden-plank Context Menu on constructed buildings!
+    if (entity.type === 'building' && entity.constructed) {
+      setContextMenu({ entityId: entity.id, x: sx, y: sy });
+      return;
+    }
+
+    // Empty plowed plot opens compact Quick Seed picker bar!
+    if (entity.type === 'plot' && !entity.cropId) {
+      setQuickSeedPlotId(entity.id);
+      return;
+    }
+
+    // Queue obstacle/crop/tree/animal/predator action with brown progress bar & walking!
+    setActionQueue((prev) => {
+      if (prev.length >= 10) return prev;
+      const sameCount = prev.filter((q) => q.entityId === entity.id).length;
+      if (sameCount >= 5) return prev;
+      return [...prev, { id: genId('aq'), entityId: entity.id, tx: entity.x + entity.sizeW / 2, ty: entity.y + entity.sizeH + 0.25, kind: 'interact' }];
     });
-    if (nextModal) setModal(nextModal);
   };
 
   const handleTileClick = (tx: number, ty: number) => {
@@ -700,23 +806,116 @@ export function App() {
     });
   };
 
-  const handleEatFood = () => {
+  const handleSwitchLocation = (targetLoc: LocationId) => {
+    setContextMenu(null);
+    setRadialMenu(null);
+    setQuickSeedPlotId(null);
+    setActionQueue([]);
+    setVisitingUid(null);
+    setPlacement(null);
     mutateRanch((s, bus) => {
-      if (s.resources.food < 5) {
-        bus.onToast('Нужно минимум 5 еды (пирогов)! Собери урожай или порыбачь.', 'danger');
+      const curLoc: LocationId = s.activeLocation ?? 'main';
+      if (curLoc === targetLoc) return;
+      if (!s.locations) s.locations = {};
+      s.locations[curLoc] = { mapSize: s.mapSize, season: s.season, entities: s.entities };
+      const dest = s.locations[targetLoc] ?? (targetLoc === 'north' ? createNorthLocationEntities() : undefined);
+      if (!dest) return;
+      s.activeLocation = targetLoc;
+      s.mapSize = dest.mapSize;
+      s.season = dest.season;
+      s.entities = dest.entities;
+      bus.onSound('trainWhistle');
+      bus.onToast(targetLoc === 'north' ? 'Добро пожаловать в Северные Земли!' : 'С возвращением на основное ранчо!', 'gold');
+    });
+    window.setTimeout(() => canvasRef.current?.centerCamera(), 60);
+  };
+
+  const handleEatFoodAmount = (amount: number) => {
+    mutateRanch((s, bus) => {
+      const use = Math.max(5, Math.floor(amount / 5) * 5);
+      if (s.resources.food < use) {
+        bus.onToast(`Нужно минимум ${use} еды!`, 'danger');
         return;
       }
-      if (s.resources.energy >= s.resources.maxEnergy + 15) {
-        bus.onToast('Энергия и так полна!', 'info');
-        return;
-      }
-      s.resources.food -= 5;
-      s.resources.energy = Math.min(s.resources.maxEnergy + 15, s.resources.energy + 5);
-      addStat(s, 'foodEaten', 1);
+      const gain = Math.floor(use / 5);
+      s.resources.food -= use;
+      s.resources.energy = Math.min(s.resources.maxEnergy + 30, s.resources.energy + gain);
+      addStat(s, 'foodEaten', gain);
       bus.onSound('xp');
-      bus.onToast('+5⚡ энергии! Вкусный пирог!', 'green');
+      bus.onToast(`+${gain}⚡ энергии!`, 'green');
       evaluateQuests(s, bus);
     });
+  };
+
+  const handleUseMeal = (mealId: string, qty: number) => {
+    const meal = MEAL_BY_ID[mealId];
+    if (!meal) return;
+    mutateRanch((s, bus) => {
+      const have = s.meals?.[mealId] ?? 0;
+      const use = Math.min(have, Math.max(1, qty));
+      if (use < 1) return;
+      if (!s.meals) s.meals = {};
+      s.meals[mealId] = have - use;
+      const gain = meal.energy * use;
+      s.resources.energy = Math.min(s.resources.maxEnergy + 40, s.resources.energy + gain);
+      addStat(s, 'foodEaten', use);
+      bus.onSound('levelUp');
+      bus.onToast(`${meal.name} ×${use}: +${gain}⚡ энергии!`, 'gold');
+      evaluateQuests(s, bus);
+    });
+  };
+
+  const handleBuyOutfit = (outfitId: string) => {
+    const o = AVATAR_OUTFITS.find((x) => x.id === outfitId);
+    if (!o) return;
+    mutateRanch((s, bus) => {
+      if (!s.unlockedOutfits) s.unlockedOutfits = ['cowboy_classic', 'cowgirl_classic'];
+      if (!s.unlockedOutfits.includes(outfitId)) {
+        if (s.resources.coins < o.coinCost) {
+          bus.onToast('Не хватает монет!', 'danger');
+          return;
+        }
+        s.resources.coins -= o.coinCost;
+        s.unlockedOutfits.push(outfitId);
+        bus.onToast(`Куплен наряд: ${o.name}!`, 'gold');
+      } else {
+        bus.onToast(`Надет наряд: ${o.name}!`, 'green');
+      }
+      s.equippedOutfit = outfitId;
+      s.avatarGender = o.gender;
+      bus.onSound('click');
+    });
+  };
+
+  const handlePlantQuickSeed = (plotId: string, cropId: string) => {
+    const crop = CROP_BY_ID[cropId];
+    if (!crop) return;
+    mutateRanch((s, bus) => {
+      const base = s.entities.find((e) => e.id === plotId && e.type === 'plot');
+      if (!base) return;
+      const targets = s.seederActive && s.seederOwned
+        ? s.entities.filter((e) => e.type === 'plot' && !e.cropId && e.x >= base.x && e.x <= base.x + 1 && e.y >= base.y && e.y <= base.y + 1)
+        : !base.cropId ? [base] : [];
+      let planted = 0;
+      for (const pl of targets) {
+        if (s.resources.coins < crop.seedCost) break;
+        s.resources.coins -= crop.seedCost;
+        pl.cropId = crop.id;
+        pl.plantedAt = Date.now();
+        pl.withered = false;
+        addStat(s, 'cropsPlanted', 1);
+        planted++;
+      }
+      if (planted > 0) {
+        grantXp(s, planted * 2, bus);
+        bus.onSound('plant');
+        bus.onToast(`Посажено: ${crop.name} ×${planted}!`, 'green');
+        evaluateQuests(s, bus);
+      } else {
+        bus.onToast('Не хватает монет или грядки заняты.', 'danger');
+      }
+    });
+    setQuickSeedPlotId(null);
   };
 
   const handleScreenshot = () => {
@@ -760,12 +959,15 @@ export function App() {
         isVisiting={Boolean(visitingNeighbor)}
         toolMode={toolMode}
         placement={placement}
+        actionQueue={actionQueue}
+        activeProgress={activeProgress}
         lootDrops={lootDrops}
         floatingTexts={floatingTexts}
         onEntityClick={handleEntityClick}
+        onEntityHold={(_ent, sx, sy) => setRadialMenu({ x: sx, y: sy })}
         onTileClick={handleTileClick}
         onCollectLoot={handleCollectLoot}
-        onCancelPlacement={() => setPlacement(null)}
+        onCancelPlacement={() => { setPlacement(null); setActionQueue([]); setContextMenu(null); setRadialMenu(null); setQuickSeedPlotId(null); }}
       />
 
       {!assetsReady && (
@@ -777,9 +979,67 @@ export function App() {
       <TopHud
         ranch={ranch}
         now={now}
-        onEatFood={handleEatFood}
+        onOpenEnergyStorage={() => setModal({ type: 'storage', tab: 'energy' })}
         onOpenMarket={(tab) => setModal({ type: 'market', tab })}
+        onOpenSettings={() => setModal({ type: 'settings' })}
       />
+
+      {actionQueue.length > 0 && (
+        <div className="sq-queue-chip">
+          <span>В очереди: {actionQueue.length}</span>
+          <button className="btn-red" style={{ padding: '2px 7px', fontSize: 11 }} onClick={() => setActionQueue([])}>
+            Стоп
+          </button>
+        </div>
+      )}
+
+      {contextMenu && (() => {
+        const ent = ranch.entities.find((e) => e.id === contextMenu.entityId);
+        if (!ent) return null;
+        return (
+          <BuildingContextMenu
+            ranch={ranch}
+            entity={ent}
+            x={contextMenu.x}
+            y={contextMenu.y}
+            now={now}
+            onClose={() => setContextMenu(null)}
+            onCollectBonus={() => mutateRanch((s, bus) => collectBuildingIncome(s, ent.id, bus))}
+            onEnter={() => openBuildingInterior(ent.kind)}
+            onOpenStyle={() => setModal({ type: 'buildingStyle', entityId: ent.id })}
+            onMove={() => setPlacement({ kind: 'move', itemId: ent.kind, sizeW: ent.sizeW, sizeH: ent.sizeH, movingEntityId: ent.id, flipped: ent.flipped })}
+            onRotate={() => mutateRanch((s, bus) => { const t = s.entities.find((e) => e.id === ent.id); if (t) { t.flipped = !t.flipped; bus.onSound('click'); } })}
+            onStore={() => mutateRanch((s, bus) => {
+              const i = s.entities.findIndex((e) => e.id === ent.id);
+              if (i === -1) return;
+              s.entities.splice(i, 1);
+              s.inventory[`bldg_${ent.kind}`] = (s.inventory[`bldg_${ent.kind}`] ?? 0) + 1;
+              bus.onSound('click');
+              bus.onToast('Здание убрано на склад!', 'info');
+            })}
+          />
+        );
+      })()}
+
+      {radialMenu && (
+        <RadialHoldMenu
+          x={radialMenu.x}
+          y={radialMenu.y}
+          onClose={() => setRadialMenu(null)}
+          onOpenCollections={() => setModal({ type: 'storage', tab: 'collections' })}
+          onOpenShop={() => setModal({ type: 'market' })}
+          onOpenStorage={() => setModal({ type: 'storage', tab: 'storage' })}
+        />
+      )}
+
+      {quickSeedPlotId && (
+        <QuickSeedBar
+          ranch={ranch}
+          onPlant={(cropId) => handlePlantQuickSeed(quickSeedPlotId, cropId)}
+          onOpenMarket={() => { setQuickSeedPlotId(null); setModal({ type: 'market', tab: 'crops' }); }}
+          onClose={() => setQuickSeedPlotId(null)}
+        />
+      )}
 
       {visitingNeighbor && (
         <VisitingBanner
@@ -846,6 +1106,7 @@ export function App() {
         onOpenTrading={() => setModal({ type: 'trading' })}
         onOpenPoker={() => setModal({ type: 'poker' })}
         onOpenTrain={() => setModal({ type: 'train' })}
+        onSwitchLocation={handleSwitchLocation}
         onToggleSeason={() =>
           mutateRanch((s, bus) => {
             s.season = s.season === 'winter' ? 'summer' : 'winter';
@@ -1061,6 +1322,7 @@ export function App() {
               bus.onSound('levelUp');
             });
           }}
+          onBuyOutfit={handleBuyOutfit}
           onExpand={() => mutateRanch((s, bus) => expandTerritory(s, bus))}
         />
       )}
@@ -1071,6 +1333,8 @@ export function App() {
           initialTab={modal.tab}
           onClose={() => setModal(null)}
           onTurnInCollection={(colId) => mutateRanch((s, bus) => turnInCollection(s, colId, bus))}
+          onEatFoodAmount={handleEatFoodAmount}
+          onUseMeal={handleUseMeal}
           onSellInventoryItem={(key, qty, unitPrice) =>
             mutateRanch((s, bus) => {
               const have = s.inventory[key] ?? 0;
@@ -1409,6 +1673,112 @@ export function App() {
           }}
         />
       )}
+
+      {modal?.type === 'workshop' && (
+        <WorkshopModal
+          ranch={ranch}
+          buildingId={modal.buildingId}
+          onClose={() => setModal(null)}
+          onCraft={(recipeId) => mutateRanch((s, bus) => craftRecipeInState(s, recipeId, bus))}
+          onOpenPoker={() => setModal({ type: 'poker' })}
+          onToggleSeeder={() => mutateRanch((s, bus) => {
+            s.seederActive = !s.seederActive;
+            bus.onToast(s.seederActive ? 'Сеялка 2×2 включена!' : 'Сеялка выключена', 'info');
+          })}
+        />
+      )}
+
+      {modal?.type === 'ranchHub' && (
+        <RanchHubModal
+          ranch={ranch}
+          now={now}
+          onClose={() => setModal(null)}
+          onActivateManual={(mult, hours, buckCost) =>
+            mutateRanch((s, bus) => {
+              if (s.resources.bucks < buckCost) { bus.onToast('Не хватает агробаксов!', 'danger'); return; }
+              s.resources.bucks -= buckCost;
+              s.manualMasteryBoost = { mult, until: Date.now() + hours * 3600_000 };
+              bus.onSound('levelUp');
+              bus.onToast(`Справочник ×${mult} активирован на ${hours} ч.!`, 'gold');
+            })
+          }
+          onOpenQuest={(questId) => setModal({ type: 'quest', questId })}
+          onOpenMastery={() => setModal({ type: 'mastery' })}
+        />
+      )}
+
+      {modal?.type === 'atelier' && (
+        <AtelierModal
+          ranch={ranch}
+          onClose={() => setModal(null)}
+          onHireRole={(roleId) =>
+            mutateRanch((s, bus) => {
+              const r = ATELIER_ROLES.find((x) => x.id === roleId);
+              if (!r || s.atelierStaff?.[roleId]) return;
+              if (s.resources.coins < r.hireCoins) { bus.onToast('Не хватает монет!', 'danger'); return; }
+              s.resources.coins -= r.hireCoins;
+              if (!s.atelierStaff) s.atelierStaff = {};
+              s.atelierStaff[roleId] = 'Нанят';
+              bus.onSound('levelUp');
+              bus.onToast(`${r.title} приступил к работе! (${r.perk})`, 'gold');
+            })
+          }
+          onBuyOutfit={handleBuyOutfit}
+        />
+      )}
+
+      {modal?.type === 'academy' && (
+        <AcademyModal
+          ranch={ranch}
+          onClose={() => setModal(null)}
+          onUpgradeLesson={(lessonId) =>
+            mutateRanch((s, bus) => {
+              const l = ACADEMY_LESSONS.find((x) => x.id === lessonId);
+              if (!l) return;
+              const cur = s.academyLessons?.[lessonId] ?? 0;
+              if (cur >= l.maxLevel) return;
+              const cost = Math.round(l.baseCoinCost * (1 + cur * 0.65));
+              if (s.resources.coins < cost) { bus.onToast('Не хватает монет!', 'danger'); return; }
+              s.resources.coins -= cost;
+              if (!s.academyLessons) s.academyLessons = {};
+              s.academyLessons[lessonId] = cur + 1;
+              if (lessonId === 'athlete') { s.resources.maxEnergy += 1; s.resources.energy += 1; }
+              grantXp(s, 35, bus);
+              bus.onSound('levelUp');
+              bus.onToast(`Урок «${l.name}» ур. ${cur + 1} изучен!`, 'gold');
+            })
+          }
+        />
+      )}
+
+      {modal?.type === 'buildingStyle' && (() => {
+        const ent = ranch.entities.find((e) => e.id === modal.entityId);
+        if (!ent) return null;
+        return (
+          <BuildingStyleModal
+            ranch={ranch}
+            entity={ent}
+            onClose={() => setModal(null)}
+            onApplySkin={(skinId) =>
+              mutateRanch((s, bus) => {
+                const sk = BUILDING_SKINS.find((x) => x.id === skinId);
+                if (!sk) return;
+                if (sk.coinCost > 0 && s.resources.coins < sk.coinCost) {
+                  bus.onToast('Не хватает монет!', 'danger');
+                  return;
+                }
+                if (sk.coinCost > 0) s.resources.coins -= sk.coinCost;
+                const t = s.entities.find((e) => e.id === ent.id);
+                if (t) t.skinId = skinId;
+                if (!s.buildingSkins) s.buildingSkins = {};
+                s.buildingSkins[ent.kind] = skinId;
+                bus.onSound('buildComplete');
+                bus.onToast(`Облик обновлён: ${sk.name}!`, 'gold');
+              })
+            }
+          />
+        );
+      })()}
 
       {modal?.type === 'invite' && (
         <InviteNeighborModal
