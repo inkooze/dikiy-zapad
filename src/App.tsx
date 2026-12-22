@@ -428,31 +428,35 @@ export function App() {
       setActiveProgress({ entityId: head.entityId, progress: p, label: head.kind === 'hammer' ? 'Строю' : 'Работаю' });
       if (p >= 1) {
         setActiveProgress(null);
-        let openModalAfter: ActiveModal = null;
-        mutateRanch((s, bus) => {
-          if ((s.activeBoosts?.lightCharges ?? 0) > 0) {
-            s.activeBoosts.lightCharges = Math.max(0, (s.activeBoosts.lightCharges ?? 1) - 1);
+        setRanch((prev) => {
+          if (!prev) return prev;
+          const next = cloneState(prev);
+          next.updatedAt = Date.now();
+          if ((next.activeBoosts?.lightCharges ?? 0) > 0) {
+            next.activeBoosts.lightCharges = Math.max(0, (next.activeBoosts.lightCharges ?? 1) - 1);
           }
           if (head.kind === 'hammer') {
-            buildHammerStep(s, head.entityId, bus);
+            buildHammerStep(next, head.entityId, busRef.current);
+            window.setTimeout(() => setActionQueue((q) => q.slice(1)), 0);
           } else {
-            const res = interactWithEntity(s, head.entityId, bus, false);
+            const res = interactWithEntity(next, head.entityId, busRef.current, false);
             if (res.needsWarning) {
-              openModalAfter = {
+              const warnModal: ActiveModal = {
                 type: 'predatorWarn',
                 entityId: head.entityId,
                 extraEnergy: res.needsWarning.extraEnergy,
                 predatorName: res.needsWarning.predator.kind,
               };
+              window.setTimeout(() => {
+                setModal(warnModal);
+                setActionQueue([]);
+              }, 0);
+            } else {
+              window.setTimeout(() => setActionQueue((q) => q.slice(1)), 0);
             }
           }
+          return next;
         });
-        if (openModalAfter) {
-          setModal(openModalAfter);
-          setActionQueue([]);
-        } else {
-          setActionQueue((q) => q.slice(1));
-        }
         return;
       }
       raf = requestAnimationFrame(tick);

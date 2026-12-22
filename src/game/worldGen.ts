@@ -298,7 +298,7 @@ export function createStarterRanch(
   entities.push({ id: genId('ani'), type: 'animal', kind: 'chicken', x: 6, y: 9, sizeW: 1, sizeH: 1, stage: 'adult', fedCount: 11, lastFedAt: now - 600_000, readyAt: now - 1000, needsFeed: true });
   entities.push({ id: genId('ani'), type: 'animal', kind: 'sheep', x: 7, y: 9, sizeW: 1, sizeH: 1, stage: 'adult', fedCount: 10, lastFedAt: now - 600_000, readyAt: now - 1000, needsFeed: true });
   entities.push({ id: genId('ani'), type: 'animal', kind: 'cow', x: 8, y: 9, sizeW: 1, sizeH: 1, stage: 'adult', fedCount: 8, lastFedAt: now - 600_000, readyAt: now - 1000, needsFeed: true });
-  entities.push({ id: genId('pred'), type: 'predator', kind: 'boar', x: 11, y: 11, sizeW: 1, sizeH: 1, hp: 5, maxHp: 5, spawnedAt: now });
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'boar', x: 13, y: 13, sizeW: 1, sizeH: 1, hp: 5, maxHp: 5, spawnedAt: now });
   entities.push({ id: genId('pred'), type: 'predator', kind: 'mole', x: 2, y: 12, sizeW: 1, sizeH: 1, hp: 4, maxHp: 4, spawnedAt: now });
 
   // Reserve a clean meadow around the center & starter orchard, then scatter woods, rocks, mushrooms & cacti
@@ -637,7 +637,7 @@ export function createForestLocationEntities(): { mapSize: number; season: 'summ
   });
 
   entities.push({ id: genId('pred'), type: 'predator', kind: 'boar', x: 4, y: 9, sizeW: 1, sizeH: 1, hp: 5, maxHp: 5, spawnedAt: now });
-  entities.push({ id: genId('pred'), type: 'predator', kind: 'wolf', x: 12, y: 10, sizeW: 1, sizeH: 1, hp: 5, maxHp: 5, spawnedAt: now });
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'mole', x: 12, y: 10, sizeW: 1, sizeH: 1, hp: 4, maxHp: 4, spawnedAt: now });
   entities.push({ id: genId('pred'), type: 'predator', kind: 'bear', x: 8, y: 12, sizeW: 1, sizeH: 1, hp: 6, maxHp: 6, spawnedAt: now });
 
   const reserved: WorldEntity[] = [...entities, { id: '_res_forest', type: 'decoration', kind: 'hay_bale', x: 5, y: 4, sizeW: 8, sizeH: 5 }];
@@ -684,9 +684,9 @@ export function createSuburbLocationEntities(): { mapSize: number; season: 'summ
     materialsAdded: { ...zemlyaDef.materialsRequired }, lastCollectedAt: now,
   });
 
-  entities.push({ id: genId('deco'), type: 'decoration', kind: 'streetlamp', x: 5, y: 9, sizeW: 1, sizeH: 1 });
-  entities.push({ id: genId('deco'), type: 'decoration', kind: 'bench', x: 7, y: 9, sizeW: 1, sizeH: 1 });
-  entities.push({ id: genId('deco'), type: 'decoration', kind: 'streetlamp', x: 10, y: 9, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'bluetree', x: 5, y: 9, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'well', x: 7, y: 9, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'bluetree', x: 10, y: 9, sizeW: 1, sizeH: 1 });
   entities.push({ id: genId('deco'), type: 'decoration', kind: 'flower_bed', x: 6, y: 10, sizeW: 1, sizeH: 1 });
   entities.push({ id: genId('deco'), type: 'decoration', kind: 'flower_bed', x: 9, y: 10, sizeW: 1, sizeH: 1 });
   entities.push({ id: genId('deco'), type: 'decoration', kind: 'stone_arch', x: 12, y: 9, sizeW: 2, sizeH: 1 });

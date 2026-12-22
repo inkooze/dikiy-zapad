@@ -390,7 +390,7 @@ export const PREDATORS: PredatorDef[] = [
   { id: 'snake', name: 'Змея', hp: 3, dangerRadius: 3.2, extraEnergy: 2, coinReward: 70, xpReward: 18, foodReward: 4, sprite: 'vk/pred_mole', trigger: 'уборка территории', collectionId: 'hunter' },
   { id: 'mole', name: 'Крот', hp: 4, dangerRadius: 3.2, extraEnergy: 2, coinReward: 85, xpReward: 20, foodReward: 5, sprite: 'vk/pred_mole', trigger: 'сбор урожая', collectionId: 'hunter' },
   { id: 'boar', name: 'Кабан', hp: 5, dangerRadius: 3.4, extraEnergy: 2, coinReward: 120, xpReward: 28, foodReward: 8, sprite: 'vk/pred_boar', trigger: 'рубка дубов', collectionId: 'hunter' },
-  { id: 'wolf', name: 'Волк', hp: 5, dangerRadius: 3.5, extraEnergy: 2, coinReward: 150, xpReward: 34, foodReward: 10, sprite: 'pred_wolf', trigger: 'кормление скота', collectionId: 'hunter' },
+  { id: 'wolf', name: 'Волк', hp: 5, dangerRadius: 3.5, extraEnergy: 2, coinReward: 150, xpReward: 34, foodReward: 10, sprite: 'vk/pred_boar', trigger: 'кормление скота', collectionId: 'hunter' },
   { id: 'bear', name: 'Медведь', hp: 6, dangerRadius: 3.8, extraEnergy: 3, coinReward: 240, xpReward: 50, foodReward: 15, sprite: 'vk/pred_bison', trigger: 'рубка сосен и елей', collectionId: 'hunter' },
   { id: 'bandit_scout', name: 'Разбойник', hp: 5, dangerRadius: 3.4, extraEnergy: 2, coinReward: 220, xpReward: 48, foodReward: 6, sprite: 'vk/bandit_1', trigger: 'подземелье', collectionId: 'hunter' },
   { id: 'bandit_boss', name: 'Главарь банды', hp: 7, dangerRadius: 4.0, extraEnergy: 3, coinReward: 420, xpReward: 85, foodReward: 12, sprite: 'vk/bandit_2', trigger: 'подземелье', collectionId: 'hunter' },

@@ -434,10 +434,16 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
       }
     };
 
-    const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-      e.preventDefault();
-      camRef.current.zoom = Math.max(0.55, Math.min(1.85, camRef.current.zoom * (e.deltaY < 0 ? 1.12 : 0.89)));
-    };
+    useEffect(() => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const onWheel = (e: WheelEvent) => {
+        e.preventDefault();
+        camRef.current.zoom = Math.max(0.55, Math.min(1.85, camRef.current.zoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+      };
+      canvas.addEventListener('wheel', onWheel, { passive: false });
+      return () => canvas.removeEventListener('wheel', onWheel);
+    }, []);
 
     useEffect(() => {
       const canvas = canvasRef.current;
@@ -704,12 +710,37 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
           }
         }
 
-        // 2. Cobblestone paving tiles
-        const cobbleImg = getLoadedSprite('tile_cobble');
+        // 2. Crisp Isometric Cobblestone Paving Tiles
         for (const e of viewEntities) {
           if (e.type === 'decoration' && e.kind === 'path_cobble') {
             const p = isoToWorld(e.x, e.y);
-            if (cobbleImg) ctx.drawImage(cobbleImg, p.x - TILE_W / 2, p.y - TILE_H / 2, TILE_W, TILE_H);
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y - TILE_H / 2 + 1);
+            ctx.lineTo(p.x + TILE_W / 2 - 2, p.y);
+            ctx.lineTo(p.x, p.y + TILE_H / 2 - 1);
+            ctx.lineTo(p.x - TILE_W / 2 + 2, p.y);
+            ctx.closePath();
+            ctx.fillStyle = viewSeason === 'winter' ? '#cbd5de' : '#bfb49f';
+            ctx.fill();
+            ctx.strokeStyle = '#807664';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            // Subtle inner stone pavers
+            const stones: [number, number, number, number, string][] = [
+              [-14, -4, 11, 5, '#d6cbb8'],
+              [2, -6, 12, 5, '#c9bea9'],
+              [-8, 5, 13, 5, '#cfc5b2'],
+              [10, 3, 10, 5, '#dbd1bf'],
+              [0, 0, 9, 4, '#b8ac96'],
+            ];
+            for (const [ox, oy, rx, ry, col] of stones) {
+              ctx.fillStyle = col;
+              ctx.beginPath();
+              ctx.ellipse(p.x + ox, p.y + oy, rx, ry, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
           }
         }
 
@@ -1328,7 +1359,6 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={() => { dragRef.current.active = false; hoverRef.current.entity = null; }}
-        onWheel={handleWheel}
         onContextMenu={(e) => e.preventDefault()}
       />
     );

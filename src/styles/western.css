@@ -92,7 +92,7 @@ html, body, #root {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 150;
 }
 
 .splash-overlay::before {
@@ -1678,7 +1678,7 @@ html, body, #root {
 .sq-settings-drawer {
   position: fixed;
   right: 122px;
-  bottom: 14px;
+  bottom: 132px;
   z-index: 95;
   display: grid;
   grid-template-columns: repeat(2, 34px);
