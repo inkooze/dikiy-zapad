@@ -23,9 +23,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       className="splash-overlay"
       style={{
         backgroundImage: 'url(/assets/ui/splash_hd.jpg)',
-        backgroundPosition: 'center 18%',
+        backgroundPosition: 'center 28%',
         alignItems: 'flex-end',
-        paddingBottom: 16,
+        paddingBottom: 6,
       }}
     >
       <div className="sq-splash-ribbon">

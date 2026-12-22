@@ -526,20 +526,7 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
             ctx.lineWidth = 1.4;
             ctx.stroke();
           }
-          // Subtle wooden station platform beside tile y=6..8
-          const stP = isoToWorld(-0.45, 7);
-          ctx.save();
-          ctx.fillStyle = '#8b5728';
-          ctx.strokeStyle = '#2b1607';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(stP.x, stP.y - 18);
-          ctx.lineTo(stP.x + 36, stP.y);
-          ctx.lineTo(stP.x - 16, stP.y + 26);
-          ctx.lineTo(stP.x - 52, stP.y + 8);
-          ctx.closePath();
-          ctx.fill(); ctx.stroke();
-          ctx.restore();
+          // Full-span railway ends cleanly without floating bare square
         }
 
         // Outer wild forest border ring (lush framing outside unlocked ranch meadow!)

@@ -38,7 +38,7 @@ export const StorageCollectionsModal: React.FC<StorageCollectionsModalProps> = (
   onClaimGift,
   onClaimAllGifts,
 }) => {
-  const [tab, setTab] = useState(initialTab === 'materials' ? 'storage' : initialTab);
+  const [tab, setTab] = useState(initialTab === 'materials' || initialTab === 'energy' ? 'storage' : initialTab);
   const [storageSub, setStorageSub] = useState<'all' | 'trees' | 'decor' | 'animals' | 'other' | 'energy'>(
     initialTab === 'energy' ? 'energy' : 'all'
   );

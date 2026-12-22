@@ -1848,10 +1848,10 @@ html, body, #root {
   position: relative;
   z-index: 2;
   background: linear-gradient(180deg, rgba(250, 240, 214, 0.96) 0%, rgba(232, 206, 152, 0.96) 100%);
-  border: 4px solid #6b3c17;
-  border-radius: 14px;
-  padding: 10px 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.52);
+  border: 3.5px solid #6b3c17;
+  border-radius: 12px;
+  padding: 6px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   max-width: 94vw;
 }
 
@@ -1921,14 +1921,29 @@ html, body, #root {
 .sq-plank-body {
   background: url('/assets/ui/sq/shop_plank_bg.jpg') center top / cover repeat-y;
   padding: 14px 16px;
+  min-height: 360px;
 }
 .sq-crate-body {
-  background: url('/assets/ui/sq/storage_crate_bg.jpg') center / cover repeat-y;
+  background: url('/assets/ui/sq/shop_plank_bg.jpg') center top / cover repeat-y;
   padding: 14px 16px;
+  min-height: 360px;
 }
 .sq-workshop-body {
-  background: url('/assets/ui/sq/workshop_plank_bg.jpg') center / cover repeat-y;
+  background: url('/assets/ui/sq/shop_plank_bg.jpg') center top / cover repeat-y;
   padding: 14px 16px;
+  min-height: 320px;
+}
+.sq-shop-icon-tabs,
+.sq-subtab-row,
+.sq-wishlist-bar,
+.sq-tooltip-footer {
+  flex-shrink: 0;
+}
+.sq-shop-topbar {
+  gap: 14px;
+}
+.sq-shop-topbar .sq-hud-bar {
+  margin-left: 8px;
 }
 .sq-close-x-btn {
   background: transparent;

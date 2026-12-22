@@ -257,11 +257,11 @@ export const ATELIER_ROLES: AtelierRoleDef[] = [
 
 export const AVATAR_OUTFITS: AvatarOutfitDef[] = [
   { id: 'cowboy_classic', name: 'Ковбой', gender: 'cowboy', sprite: 'vk/avatar_cowboy_clean', coinCost: 0, desc: 'Классический наряд переселенца!' },
-  { id: 'cowboy_sheriff', name: 'Шериф', gender: 'cowboy', sprite: 'vk/avatar_cowboy_clean', coinCost: 380, filter: 'hue-rotate(-18deg) saturate(1.18) contrast(1.06)', desc: 'Парадный мундир шерифа!' },
-  { id: 'cowboy_trapper', name: 'Охотник', gender: 'cowboy', sprite: 'vk/avatar_cowboy_clean', coinCost: 420, filter: 'sepia(0.32) hue-rotate(28deg) brightness(0.95)', desc: 'Кожаный костюм Дремучего леса!' },
+  { id: 'cowboy_sheriff', name: 'Шериф', gender: 'cowboy', sprite: 'vk/avatar_cowboy_clean', coinCost: 380, filter: 'contrast(1.08) saturate(1.22)', desc: 'Парадный мундир шерифа!' },
+  { id: 'cowboy_trapper', name: 'Охотник', gender: 'cowboy', sprite: 'vk/avatar_cowboy_clean', coinCost: 420, filter: 'sepia(0.28) brightness(0.95) contrast(1.05)', desc: 'Кожаный костюм Дремучего леса!' },
   { id: 'cowgirl_classic', name: 'Ковгёрл', gender: 'cowgirl', sprite: 'vk/avatar_cowgirl_vk', coinCost: 0, desc: 'Оригинальный образ из «Дикого Запада»!' },
-  { id: 'cowgirl_lady', name: 'Леди Запада', gender: 'cowgirl', sprite: 'vk/avatar_cowgirl_vk', coinCost: 420, filter: 'hue-rotate(165deg) saturate(1.22)', desc: 'Праздничный бирюзовый наряд!' },
-  { id: 'cowgirl_royal', name: 'Аристократка', gender: 'cowgirl', sprite: 'vk/avatar_cowgirl_vk', coinCost: 520, filter: 'hue-rotate(-36deg) saturate(1.25) brightness(1.06)', desc: 'Бархатный вечерний костюм!' },
+  { id: 'cowgirl_lady', name: 'Леди Запада', gender: 'cowgirl', sprite: 'vk/avatar_cowgirl_vk', coinCost: 420, filter: 'brightness(1.06) saturate(1.2)', desc: 'Праздничный наряд!' },
+  { id: 'cowgirl_royal', name: 'Аристократка', gender: 'cowgirl', sprite: 'vk/avatar_cowgirl_vk', coinCost: 520, filter: 'sepia(0.18) contrast(1.08) saturate(1.15)', desc: 'Бархатный вечерний костюм!' },
 ];
 
 export const BUILDING_SKINS: BuildingSkinDef[] = [
