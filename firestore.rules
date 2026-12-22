@@ -1,0 +1,283 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file is written for the Wild West farming web game
+// "Дикий Запад" and assumes the following Firestore data structures:
+//
+// 1. Collection: ranches/{uid}
+//    Document ID: Firebase Auth UID of the ranch owner
+//    Access: Private (owner read/create/update/delete only; zero PII exposed)
+//    Required Fields:
+//      - uid: string (required, immutable, must equal path {uid} & auth.uid)
+//      - rancherName: string (required, 1..40 chars)
+//      - updatedAt: number (required, >= 0 && <= 9999999999999; epoch ms/s)
+//      - resources: map (required, <= 30 keys)
+//      - entities: list (required, <= 600 items; items are maps when non-empty)
+//    Optional Known Game-Save Fields (validated when present, <= 40 total keys):
+//      - avatarGender: string ('cowboy' | 'cowgirl')
+//      - hatColor: string (<= 32 chars)
+//      - mapSize: int (18..28)
+//      - unlockedTier: int (0..50)
+//      - season: string ('summer' | 'winter')
+//      - speedMode: string ('classic' | 'accelerated' | 'relax')
+//      - activeFarmerChapter: int (0..100)
+//      - completedChapters: list (<= 100 items)
+//      - claimedStatues: list (<= 100 items)
+//      - friendUids: list (<= 200 items)
+//      - pendingGifts: list (<= 200 items)
+//      - inventory, materials, collections, collectionsTurnedIn,
+//        quests, mastery, neighborHelpToday, stats: map (<= 200 keys each)
+//      - weather, dailyStreak, train, tradingQuarter, sound: map (<= 20 keys each)
+//    Note: Kept open up to 40 keys (instead of a strict closed allowlist) so
+//    minor private save metadata additions do not break saves; tighten to
+//    hasOnly() once the save schema is finalized.
+//
+// 2. Collection: publicRanches/{uid}
+//    Document ID: Firebase Auth UID of the ranch owner
+//    Access: Authenticated users may read (for neighbor visits); owner only
+//            may create/update/delete. Contains NO PII or private economy data.
+//    Exact Allowed & Required Fields (9 keys):
+//      - uid: string (required, immutable, must equal path {uid} & auth.uid)
+//      - rancherName: string (required, 1..40 chars)
+//      - level: int (required, 1..999)
+//      - reputation: int (required, 0..100000)
+//      - avatarGender: string (required, 'cowboy' | 'cowgirl')
+//      - season: string (required, 'summer' | 'winter')
+//      - mapSize: int (required, 18..28)
+//      - entities: list (required, <= 600 items; items are maps when non-empty)
+//      - updatedAt: number (required, >= 0 && <= 9999999999999; epoch ms/s)
+//
+// 3. Subcollection: publicRanches/{uid}/inbox/{actionId}
+//    Document ID: actionId (<= 128 chars)
+//    Access: Append-only neighbor help/gift inbox.
+//            - Recipient owner ({uid}) may read and delete only.
+//            - Authenticated non-owners (auth.uid != {uid}) may create only.
+//            - Updates are strictly denied.
+//    Required Fields:
+//      - fromUid: string (required, must equal request.auth.uid)
+//      - fromName: string (required, 1..40 chars)
+//      - kind: string (required, 'help' | 'gift')
+//      - createdAt: number (required, >= 0 && <= 9999999999999; epoch ms/s)
+//    Optional Fields (strict hasOnly allowlist of 9 keys total):
+//      - itemKind: string ('material' | 'food' | 'wood' | 'energy' | 'collection' | 'coin')
+//      - itemId: string (<= 40 chars)
+//      - amount: int (1..500)
+//      - label: string (<= 100 chars)
+//      - entityId: string (<= 64 chars)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify uid field has not changed on update
+    function uidNotModified() {
+      return request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate only allowed fields exist
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate a required string within inclusive length bounds
+    function isValidString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    // Validate an optional string (when present, must be string within bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    // Validate an optional int within inclusive range
+    function isValidOptionalInt(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // Validate an optional list with a maximum size
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    // Validate an optional map with a maximum key count
+    function isValidOptionalMap(data, field, maxKeys) {
+      return !(field in data) || (data[field] is map && data[field].size() <= maxKeys);
+    }
+
+    // Validate a numeric epoch timestamp (accepts int or float seconds/ms)
+    function isValidEpochNumber(value) {
+      return value is number && value >= 0 && value <= 9999999999999;
+    }
+
+    // Validate entity list size cap and basic element type check
+    function isValidEntitiesList(entities) {
+      return entities is list &&
+             entities.size() <= 600 &&
+             (entities.size() == 0 || entities[0] is map);
+    }
+
+    // Validate common enums
+    function isValidAvatarGender(value) {
+      return value is string && value in ['cowboy', 'cowgirl'];
+    }
+
+    function isValidSeason(value) {
+      return value is string && value in ['summer', 'winter'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in both create and update)
+    // ===============================================================
+
+    function isValidRanch(data, uid) {
+      return hasRequiredFields(data, ['uid', 'rancherName', 'updatedAt', 'resources', 'entities']) &&
+             data.keys().size() <= 40 &&
+             data.uid is string && data.uid == uid &&
+             isValidString(data.rancherName, 1, 40) &&
+             isValidEpochNumber(data.updatedAt) &&
+             data.resources is map && data.resources.size() <= 30 &&
+             isValidEntitiesList(data.entities) &&
+             (!('avatarGender' in data) || isValidAvatarGender(data.avatarGender)) &&
+             isValidOptionalString(data, 'hatColor', 0, 32) &&
+             isValidOptionalInt(data, 'mapSize', 18, 28) &&
+             isValidOptionalInt(data, 'unlockedTier', 0, 50) &&
+             (!('season' in data) || isValidSeason(data.season)) &&
+             (!('speedMode' in data) || (data.speedMode is string && data.speedMode in ['classic', 'accelerated', 'relax'])) &&
+             isValidOptionalInt(data, 'activeFarmerChapter', 0, 100) &&
+             isValidOptionalList(data, 'completedChapters', 100) &&
+             isValidOptionalList(data, 'claimedStatues', 100) &&
+             isValidOptionalList(data, 'friendUids', 200) &&
+             isValidOptionalList(data, 'pendingGifts', 200) &&
+             isValidOptionalMap(data, 'inventory', 200) &&
+             isValidOptionalMap(data, 'materials', 200) &&
+             isValidOptionalMap(data, 'collections', 200) &&
+             isValidOptionalMap(data, 'collectionsTurnedIn', 200) &&
+             isValidOptionalMap(data, 'quests', 200) &&
+             isValidOptionalMap(data, 'mastery', 200) &&
+             isValidOptionalMap(data, 'neighborHelpToday', 200) &&
+             isValidOptionalMap(data, 'stats', 200) &&
+             isValidOptionalMap(data, 'weather', 20) &&
+             isValidOptionalMap(data, 'dailyStreak', 20) &&
+             isValidOptionalMap(data, 'train', 20) &&
+             isValidOptionalMap(data, 'tradingQuarter', 20) &&
+             isValidOptionalMap(data, 'sound', 20);
+    }
+
+    function isValidPublicRanch(data, uid) {
+      let allowedKeys = [
+        'uid',
+        'rancherName',
+        'level',
+        'reputation',
+        'avatarGender',
+        'season',
+        'mapSize',
+        'entities',
+        'updatedAt'
+      ];
+      return hasRequiredFields(data, allowedKeys) &&
+             hasOnlyAllowedFields(data, allowedKeys) &&
+             data.uid is string && data.uid == uid &&
+             isValidString(data.rancherName, 1, 40) &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             data.reputation is int && data.reputation >= 0 && data.reputation <= 100000 &&
+             isValidAvatarGender(data.avatarGender) &&
+             isValidSeason(data.season) &&
+             data.mapSize is int && data.mapSize >= 18 && data.mapSize <= 28 &&
+             isValidEntitiesList(data.entities) &&
+             isValidEpochNumber(data.updatedAt);
+    }
+
+    function isValidInboxAction(data) {
+      let allowedKeys = [
+        'fromUid',
+        'fromName',
+        'kind',
+        'itemKind',
+        'itemId',
+        'amount',
+        'label',
+        'entityId',
+        'createdAt'
+      ];
+      return hasRequiredFields(data, ['fromUid', 'fromName', 'kind', 'createdAt']) &&
+             hasOnlyAllowedFields(data, allowedKeys) &&
+             data.fromUid is string && data.fromUid == request.auth.uid &&
+             isValidString(data.fromName, 1, 40) &&
+             data.kind is string && data.kind in ['help', 'gift'] &&
+             (!('itemKind' in data) || (
+               data.itemKind is string &&
+               data.itemKind in ['material', 'food', 'wood', 'energy', 'collection', 'coin']
+             )) &&
+             isValidOptionalString(data, 'itemId', 0, 40) &&
+             isValidOptionalInt(data, 'amount', 1, 500) &&
+             isValidOptionalString(data, 'label', 0, 100) &&
+             isValidOptionalString(data, 'entityId', 0, 64) &&
+             isValidEpochNumber(data.createdAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Private full player ranch save (owner only)
+    match /ranches/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidRanch(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+                       uidNotModified() &&
+                       isValidRanch(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+    }
+
+    // 2. Public neighbor-visit ranch snapshot (no PII)
+    match /publicRanches/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(uid) && isValidPublicRanch(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+                       uidNotModified() &&
+                       isValidPublicRanch(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+
+      // 3. Friend help actions and gifts inbox (append-only from non-owners)
+      match /inbox/{actionId} {
+        allow read: if isOwner(uid);
+        allow create: if isAuthenticated() &&
+                         request.auth.uid != uid &&
+                         actionId.size() >= 1 && actionId.size() <= 128 &&
+                         isValidInboxAction(request.resource.data);
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // 4. Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

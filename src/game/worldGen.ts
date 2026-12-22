@@ -1,0 +1,432 @@
+import {
+  BUILDING_BY_ID,
+  MATERIALS,
+  OBSTACLE_INFO,
+  getEffectiveGrowSec,
+  getTodayStr,
+  rollDailyWeather,
+} from './catalog';
+import type {
+  AvatarGender,
+  MerchantOrder,
+  RanchState,
+  TradingState,
+  TrainCrate,
+  TrainState,
+  WorldEntity,
+} from './types';
+
+let _idCounter = 1;
+export function genId(prefix = 'e'): string {
+  _idCounter += 1;
+  return `${prefix}_${Date.now().toString(36)}_${_idCounter}`;
+}
+
+export function isTileOccupied(
+  entities: WorldEntity[],
+  x: number,
+  y: number,
+  sizeW: number,
+  sizeH: number,
+  mapSize: number,
+  ignoreId?: string,
+  allowOnPath = false
+): boolean {
+  if (x < 0 || y < 0 || x + sizeW > mapSize || y + sizeH > mapSize) return true;
+  for (const e of entities) {
+    if (e.id === ignoreId) continue;
+    if (allowOnPath && e.type === 'decoration' && e.kind === 'path_cobble') continue;
+    const overlap =
+      x < e.x + e.sizeW &&
+      x + sizeW > e.x &&
+      y < e.y + e.sizeH &&
+      y + sizeH > e.y;
+    if (overlap) return true;
+  }
+  return false;
+}
+
+export function findFreeTileNear(
+  entities: WorldEntity[],
+  cx: number,
+  cy: number,
+  sizeW: number,
+  sizeH: number,
+  mapSize: number
+): { x: number; y: number } | null {
+  for (let r = 0; r < mapSize; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dy = -r; dy <= r; dy++) {
+        if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+        const tx = Math.round(cx + dx);
+        const ty = Math.round(cy + dy);
+        if (!isTileOccupied(entities, tx, ty, sizeW, sizeH, mapSize)) {
+          return { x: tx, y: ty };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export function generateTrainCrates(): TrainCrate[] {
+  const pool = [
+    { itemId: 'wood', name: 'Дрова', min: 6, max: 12, coin: 160, xp: 28 },
+    { itemId: 'food', name: 'Провизия', min: 8, max: 16, coin: 180, xp: 32 },
+    { itemId: 'crop_clover', name: 'Клевер', min: 2, max: 4, coin: 140, xp: 25 },
+    { itemId: 'crop_carrot', name: 'Морковь', min: 2, max: 3, coin: 170, xp: 30 },
+    { itemId: 'crop_wheat', name: 'Пшеница', min: 2, max: 3, coin: 200, xp: 36 },
+    { itemId: 'crop_sunflower', name: 'Подсолнух', min: 1, max: 2, coin: 220, xp: 40 },
+    { itemId: 'prod_egg', name: 'Яйца', min: 1, max: 3, coin: 190, xp: 35 },
+  ];
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, 3).map((p, idx) => {
+    const required = p.min + Math.floor(Math.random() * (p.max - p.min + 1));
+    return {
+      id: `crate_${Date.now()}_${idx}`,
+      itemId: p.itemId,
+      name: p.name,
+      required,
+      filled: false,
+      coinReward: p.coin + required * 12,
+      xpReward: p.xp,
+    };
+  });
+}
+
+export function createInitialTrain(): TrainState {
+  return {
+    status: 'at_station',
+    crates: generateTrainCrates(),
+    returnsAt: 0,
+    tripsCompleted: 0,
+    lastDepartedAt: 0,
+  };
+}
+
+export function createDailyTrading(): TradingState {
+  const date = getTodayStr();
+  const matPool = MATERIALS.map((m) => m.id);
+  const pickMat = () => matPool[Math.floor(Math.random() * matPool.length)];
+  const orders: MerchantOrder[] = [
+    {
+      id: `ord_${date}_1`,
+      title: 'Обоз в Техас',
+      itemId: 'wood',
+      itemName: 'Дрова',
+      qty: 10,
+      coinReward: 260,
+      xpReward: 40,
+      materialReward: pickMat(),
+      completed: false,
+    },
+    {
+      id: `ord_${date}_2`,
+      title: 'Провизия для шерифа',
+      itemId: 'food',
+      itemName: 'Еда',
+      qty: 12,
+      coinReward: 290,
+      xpReward: 45,
+      materialReward: pickMat(),
+      completed: false,
+    },
+    {
+      id: `ord_${date}_3`,
+      title: 'Ярмарочный заказ',
+      itemId: 'crop_wheat',
+      itemName: 'Пшеница',
+      qty: 2,
+      coinReward: 340,
+      xpReward: 55,
+      materialReward: pickMat(),
+      completed: false,
+    },
+  ];
+  return {
+    date,
+    orders,
+    priceMultipliers: {
+      crop_clover: 1.0,
+      crop_carrot: 1.15,
+      crop_wheat: 1.25,
+      crop_sunflower: 1.1,
+      crop_corn: 1.2,
+      crop_tomato: 1.15,
+      crop_potato: 1.3,
+      crop_strawberry: 1.25,
+      crop_pumpkin: 1.35,
+      crop_watermelon: 1.3,
+      crop_cotton: 1.4,
+    },
+  };
+}
+
+export function spawnFrontierObstacles(
+  entities: WorldEntity[],
+  mapSize: number,
+  minRing = 0
+): WorldEntity[] {
+  const added: WorldEntity[] = [];
+  const kinds = ['pine', 'pine', 'oak', 'rock', 'stump', 'grass', 'grass', 'flowers', 'mushroom', 'cactus', 'berry'];
+  const all = [...entities];
+
+  for (let y = 0; y < mapSize; y++) {
+    for (let x = 0; x < mapSize; x++) {
+      if (minRing > 0 && x < minRing && y < minRing) continue;
+      if (isTileOccupied(all, x, y, 1, 1, mapSize)) continue;
+
+      const edgeDist = Math.min(x, y, mapSize - 1 - x, mapSize - 1 - y);
+      const density = minRing > 0 ? 0.38 : edgeDist <= 2 ? 0.44 : 0.16;
+      if (Math.random() > density) continue;
+
+      const kind = kinds[Math.floor(Math.random() * kinds.length)];
+      const info = OBSTACLE_INFO[kind];
+      const ent: WorldEntity = {
+        id: genId('obs'),
+        type: 'obstacle',
+        kind,
+        x,
+        y,
+        sizeW: 1,
+        sizeH: 1,
+        hp: info.hp,
+        maxHp: info.hp,
+      };
+      added.push(ent);
+      all.push(ent);
+    }
+  }
+  return added;
+}
+
+export function createStarterRanch(
+  uid: string,
+  rancherName: string,
+  avatarGender: AvatarGender
+): RanchState {
+  const mapSize = 18;
+  const now = Date.now();
+  const entities: WorldEntity[] = [];
+
+  // Place iconic original VK buildings so frame 1 looks 100% like the real 2010 game!
+  const houseDef = BUILDING_BY_ID.lachuga;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'lachuga', x: 6, y: 2,
+    sizeW: houseDef.sizeW, sizeH: houseDef.sizeH, constructed: true,
+    hitsDone: houseDef.hitsRequired, hitsRequired: houseDef.hitsRequired,
+    materialsAdded: { ...houseDef.materialsRequired }, lastCollectedAt: now - 3600_000,
+  });
+
+  const barnDef = BUILDING_BY_ID.ambar;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'ambar', x: 10, y: 2,
+    sizeW: barnDef.sizeW, sizeH: barnDef.sizeH, constructed: true,
+    hitsDone: barnDef.hitsRequired, hitsRequired: barnDef.hitsRequired,
+    materialsAdded: { ...barnDef.materialsRequired }, lastCollectedAt: now - 3600_000,
+  });
+
+  const marketDef = BUILDING_BY_ID.market;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'market', x: 7, y: 6,
+    sizeW: marketDef.sizeW, sizeH: marketDef.sizeH, constructed: true,
+    hitsDone: marketDef.hitsRequired, hitsRequired: marketDef.hitsRequired,
+    materialsAdded: { ...marketDef.materialsRequired }, lastCollectedAt: now,
+  });
+
+  const pondDef = BUILDING_BY_ID.pond;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'pond', x: 10, y: 7,
+    sizeW: pondDef.sizeW, sizeH: pondDef.sizeH, constructed: true,
+    hitsDone: pondDef.hitsRequired, hitsRequired: pondDef.hitsRequired,
+    materialsAdded: { ...pondDef.materialsRequired }, lastCollectedAt: now,
+  });
+
+  // Unfinished Post Office showing real VK wooden scaffolding!
+  const postDef = BUILDING_BY_ID.pochta;
+  entities.push({
+    id: genId('bldg'), type: 'building', kind: 'pochta', x: 3, y: 4,
+    sizeW: postDef.sizeW, sizeH: postDef.sizeH, constructed: false,
+    hitsDone: 2, hitsRequired: postDef.hitsRequired,
+    materialsAdded: { nails: 1 }, lastCollectedAt: now,
+  });
+
+  // Brick fence corner + cobblestone path + flowerbed + haybale + well
+  const fenceCoords: [number, number][] = [
+    [2, 8], [2, 9], [2, 10], [2, 11], [3, 11], [4, 11], [5, 11],
+  ];
+  for (const [fx, fy] of fenceCoords) {
+    entities.push({ id: genId('deco'), type: 'decoration', kind: 'fence_brick', x: fx, y: fy, sizeW: 1, sizeH: 1 });
+  }
+  for (let cx = 6; cx <= 9; cx++) {
+    entities.push({ id: genId('deco'), type: 'decoration', kind: 'path_cobble', x: cx, y: 5, sizeW: 1, sizeH: 1 });
+  }
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'well', x: 9, y: 6, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'flower_bed', x: 6, y: 7, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'hay_bale', x: 13, y: 5, sizeW: 1, sizeH: 1 });
+  entities.push({ id: genId('deco'), type: 'decoration', kind: 'scarecrow', x: 3, y: 7, sizeW: 1, sizeH: 1 });
+
+  // 4 starter plowed plots with REAL lush 4-stage VK crops (just ripe, never withered!)
+  const ripeAt = (id: string) => now - getEffectiveGrowSec(id, 'accelerated') * 1000 - 15_000;
+  entities.push({ id: genId('plot'), type: 'plot', kind: 'plot', x: 4, y: 8, sizeW: 1, sizeH: 1, cropId: 'clover', plantedAt: ripeAt('clover'), withered: false });
+  entities.push({ id: genId('plot'), type: 'plot', kind: 'plot', x: 5, y: 8, sizeW: 1, sizeH: 1, cropId: 'wheat', plantedAt: ripeAt('wheat'), withered: false });
+  entities.push({ id: genId('plot'), type: 'plot', kind: 'plot', x: 4, y: 9, sizeW: 1, sizeH: 1, cropId: 'corn', plantedAt: ripeAt('corn'), withered: false });
+  entities.push({ id: genId('plot'), type: 'plot', kind: 'plot', x: 5, y: 9, sizeW: 1, sizeH: 1, cropId: 'pumpkin', plantedAt: ripeAt('pumpkin'), withered: false });
+
+  // Authentic Starter Apple Tree (harvestable!)
+  entities.push({ id: genId('tree'), type: 'tree', kind: 'apple', treeId: 'apple', x: 13, y: 6, sizeW: 1, sizeH: 1, plantedAt: now - 3600_000, readyAt: now - 1000, harvestCount: 0 });
+
+  // Original VK animals (Chicken, Sheep, Cow!) & prowling Wolf + Mole showing exact danger aura!
+  entities.push({ id: genId('ani'), type: 'animal', kind: 'chicken', x: 6, y: 9, sizeW: 1, sizeH: 1, stage: 'adult', fedCount: 11, lastFedAt: now - 600_000, readyAt: now - 1000, needsFeed: true });
+  entities.push({ id: genId('ani'), type: 'animal', kind: 'sheep', x: 7, y: 9, sizeW: 1, sizeH: 1, stage: 'adult', fedCount: 10, lastFedAt: now - 600_000, readyAt: now - 1000, needsFeed: true });
+  entities.push({ id: genId('ani'), type: 'animal', kind: 'cow', x: 8, y: 9, sizeW: 1, sizeH: 1, stage: 'adult', fedCount: 8, lastFedAt: now - 600_000, readyAt: now - 1000, needsFeed: true });
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'boar', x: 11, y: 11, sizeW: 1, sizeH: 1, hp: 5, maxHp: 5, spawnedAt: now });
+  entities.push({ id: genId('pred'), type: 'predator', kind: 'mole', x: 2, y: 12, sizeW: 1, sizeH: 1, hp: 4, maxHp: 4, spawnedAt: now });
+
+  // Reserve a clean meadow around the center, then scatter woods, rocks, mushrooms & cacti
+  const reserved: WorldEntity[] = [
+    ...entities,
+    { id: '_res_center', type: 'decoration', kind: 'hay_bale', x: 4, y: 7, sizeW: 7, sizeH: 4 },
+  ];
+  const generated = spawnFrontierObstacles(reserved, mapSize);
+  // Make sure there are a couple of guaranteed nearby clearables right in view
+  const guaranteed: Array<[string, number, number]> = [
+    ['grass', 11, 10],
+    ['flowers', 12, 9],
+    ['mushroom', 11, 11],
+    ['pine', 13, 6],
+    ['oak', 12, 3],
+    ['rock', 3, 5],
+    ['cactus', 13, 12],
+  ];
+  for (const [kind, gx, gy] of guaranteed) {
+    if (!isTileOccupied(entities, gx, gy, 1, 1, mapSize)) {
+      const info = OBSTACLE_INFO[kind];
+      entities.push({
+        id: genId('obs'),
+        type: 'obstacle',
+        kind,
+        x: gx,
+        y: gy,
+        sizeW: 1,
+        sizeH: 1,
+        hp: info.hp,
+        maxHp: info.hp,
+      });
+    }
+  }
+  for (const g of generated) {
+    if (!isTileOccupied(entities, g.x, g.y, 1, 1, mapSize)) {
+      entities.push(g);
+    }
+  }
+
+  return {
+    uid,
+    rancherName: rancherName.trim() || 'Ковбой',
+    avatarGender,
+    hatColor: '#8d5524',
+    mapSize,
+    unlockedTier: 0,
+    season: 'summer',
+    speedMode: 'accelerated',
+    resources: {
+      coins: 950,
+      bucks: 5,
+      wood: 24,
+      food: 25,
+      energy: 28,
+      maxEnergy: 30,
+      xp: 0,
+      level: 1,
+      reputation: 5,
+      lastEnergyTick: now,
+    },
+    entities,
+    inventory: {
+      crop_clover: 2,
+      crop_wheat: 1,
+    },
+    materials: {
+      nails: 3,
+      planks: 3,
+      bricks: 1,
+      glass: 1,
+      shingles: 1,
+      rope: 2,
+    },
+    collections: {
+      col_axe: 1,
+      col_sickle: 1,
+      col_bell: 1,
+    },
+    collectionsTurnedIn: {},
+    quests: {
+      q_welcome: { completed: false, claimed: false, progress: {} },
+    },
+    activeFarmerChapter: 1,
+    completedChapters: [],
+    mastery: {},
+    claimedStatues: [],
+    weather: rollDailyWeather(),
+    dailyStreak: { day: 1, lastClaimDate: '' },
+    train: createInitialTrain(),
+    tradingQuarter: createDailyTrading(),
+    neighborHelpToday: {},
+    friendUids: [],
+    boosts: { luck: 1, honey: 1, bear: 1, firewater: 1, bull: 1, lightning: 1 },
+    activeBoosts: {},
+    dailyCollectionsCount: { date: getTodayStr(), count: 0, nextBonusAt: 15 },
+    hiredToday: { date: getTodayStr(), count: 0 },
+    pendingGifts: [
+      {
+        id: genId('gift'),
+        fromName: 'Маша',
+        fromUid: 'npc_masha',
+        itemKind: 'material',
+        itemId: 'nails',
+        amount: 2,
+        label: 'Гвозди ×2 (на новоселье!)',
+        createdAt: now,
+      },
+      {
+        id: genId('gift'),
+        fromName: 'Шериф Джек',
+        fromUid: 'npc_sheriff',
+        itemKind: 'food',
+        amount: 10,
+        label: 'Яблочный пирог ×10',
+        createdAt: now,
+      },
+    ],
+    stats: {
+      level: 1,
+      harvests: 0,
+      clearedAny: 0,
+      treesCleared: 0,
+      plotsPlowed: 0,
+      cropsPlanted: 0,
+      foodEaten: 0,
+      buildingsBuilt: 0,
+      predatorsChased: 0,
+      animalsBought: 0,
+      animalsFed: 0,
+      neighborHelps: 0,
+      collectionsTurnedIn: 0,
+      ordersCompleted: 0,
+      trainsSent: 0,
+      shootingGames: 0,
+      fishCaught: 0,
+      pokerWins: 0,
+      minigamesPlayed: 0,
+      winterToggled: 0,
+      winterDecoPlaced: 0,
+      expansionsBought: 0,
+      statuesClaimed: 0,
+      coinsEarned: 0,
+    },
+    sound: { musicVol: 0.25, sfxVol: 0.65, muted: false },
+    animationsEnabled: true,
+    updatedAt: now,
+  };
+}
