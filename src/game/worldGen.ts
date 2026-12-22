@@ -273,8 +273,9 @@ export function createStarterRanch(
   entities.push({ id: genId('plot'), type: 'plot', kind: 'plot', x: 4, y: 9, sizeW: 1, sizeH: 1, cropId: 'corn', plantedAt: ripeAt('corn'), withered: false });
   entities.push({ id: genId('plot'), type: 'plot', kind: 'plot', x: 5, y: 9, sizeW: 1, sizeH: 1, cropId: 'pumpkin', plantedAt: ripeAt('pumpkin'), withered: false });
 
-  // Authentic Starter Apple Tree (harvestable!)
-  entities.push({ id: genId('tree'), type: 'tree', kind: 'apple', treeId: 'apple', x: 13, y: 6, sizeW: 1, sizeH: 1, plantedAt: now - 3600_000, readyAt: now - 1000, harvestCount: 0 });
+  // Authentic Starter Fruit Orchard (clear open space away from barn so clicking always harvests!)
+  entities.push({ id: genId('tree'), type: 'tree', kind: 'apple', treeId: 'apple', x: 9, y: 9, sizeW: 1, sizeH: 1, plantedAt: now - 3600_000, readyAt: now - 1000, harvestCount: 0 });
+  entities.push({ id: genId('tree'), type: 'tree', kind: 'cherry', treeId: 'cherry', x: 10, y: 9, sizeW: 1, sizeH: 1, plantedAt: now - 3600_000, readyAt: now - 1000, harvestCount: 0 });
 
   // Original VK animals (Chicken, Sheep, Cow!) & prowling Wolf + Mole showing exact danger aura!
   entities.push({ id: genId('ani'), type: 'animal', kind: 'chicken', x: 6, y: 9, sizeW: 1, sizeH: 1, stage: 'adult', fedCount: 11, lastFedAt: now - 600_000, readyAt: now - 1000, needsFeed: true });
@@ -283,19 +284,19 @@ export function createStarterRanch(
   entities.push({ id: genId('pred'), type: 'predator', kind: 'boar', x: 11, y: 11, sizeW: 1, sizeH: 1, hp: 5, maxHp: 5, spawnedAt: now });
   entities.push({ id: genId('pred'), type: 'predator', kind: 'mole', x: 2, y: 12, sizeW: 1, sizeH: 1, hp: 4, maxHp: 4, spawnedAt: now });
 
-  // Reserve a clean meadow around the center, then scatter woods, rocks, mushrooms & cacti
+  // Reserve a clean meadow around the center & starter orchard, then scatter woods, rocks, mushrooms & cacti
   const reserved: WorldEntity[] = [
     ...entities,
-    { id: '_res_center', type: 'decoration', kind: 'hay_bale', x: 4, y: 7, sizeW: 7, sizeH: 4 },
+    { id: '_res_center', type: 'decoration', kind: 'hay_bale', x: 4, y: 7, sizeW: 8, sizeH: 4 },
   ];
   const generated = spawnFrontierObstacles(reserved, mapSize);
   // Make sure there are a couple of guaranteed nearby clearables right in view
   const guaranteed: Array<[string, number, number]> = [
-    ['grass', 11, 10],
+    ['grass', 12, 10],
     ['flowers', 12, 9],
     ['mushroom', 11, 11],
-    ['pine', 13, 6],
-    ['oak', 12, 3],
+    ['pine', 14, 6],
+    ['oak', 14, 4],
     ['rock', 3, 5],
     ['cactus', 13, 12],
   ];

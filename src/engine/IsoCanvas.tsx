@@ -180,6 +180,45 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
       onEntityClick, onEntityHold, onTileClick, onCollectLoot,
     };
 
+    const hoverCacheRef = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
+    const getHoveredOutlineCanvas = (img: HTMLImageElement, color: string, keyPrefix: string): HTMLCanvasElement | null => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (w <= 0 || h <= 0) return null;
+      const pad = 4;
+      const cacheKey = `${keyPrefix}|${color}|${w}x${h}`;
+      if (hoverCacheRef.current?.key === cacheKey) return hoverCacheRef.current.canvas;
+
+      const c = document.createElement('canvas');
+      c.width = w + pad * 2;
+      c.height = h + pad * 2;
+      const g = c.getContext('2d');
+      if (!g) return null;
+
+      // Build solid tinted silhouette once when hover target changes (0ms blur cost per frame!)
+      const sil = document.createElement('canvas');
+      sil.width = w;
+      sil.height = h;
+      const sg = sil.getContext('2d');
+      if (!sg) return null;
+      sg.drawImage(img, 0, 0);
+      sg.globalCompositeOperation = 'source-in';
+      sg.fillStyle = color;
+      sg.fillRect(0, 0, w, h);
+
+      const offsets: [number, number][] = [
+        [-2.5, 0], [2.5, 0], [0, -2.5], [0, 2.5],
+        [-2, -2], [2, -2], [-2, 2], [2, 2],
+      ];
+      for (const [ox, oy] of offsets) {
+        g.drawImage(sil, pad + ox, pad + oy);
+      }
+      g.drawImage(img, pad, pad);
+
+      hoverCacheRef.current = { key: cacheKey, canvas: c };
+      return c;
+    };
+
     const isoToWorld = (ix: number, iy: number) => ({
       x: (ix - iy) * (TILE_W / 2),
       y: (ix + iy) * (TILE_H / 2),
@@ -189,8 +228,9 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
       const cam = camRef.current;
       const wx = (sx - cw / 2) / cam.zoom + cam.x;
       const wy = (sy - ch / 2) / cam.zoom + cam.y;
-      const ix = (wx / (TILE_W / 2) + wy / (TILE_H / 2)) / 2;
-      const iy = (wy / (TILE_H / 2) - wx / (TILE_W / 2)) / 2;
+      const wyAdj = wy + TILE_H / 2;
+      const ix = (wx / (TILE_W / 2) + wyAdj / (TILE_H / 2)) / 2;
+      const iy = (wyAdj / (TILE_H / 2) - wx / (TILE_W / 2)) / 2;
       return { ix, iy, wx, wy };
     };
 
@@ -229,20 +269,25 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
         .filter((e) => !(e.type === 'decoration' && e.kind === 'path_cobble'))
         .sort((a, b) => (b.x + b.sizeW + b.y + b.sizeH) - (a.x + a.sizeW + a.y + a.sizeH));
 
+      // 1) Exact footprint diamond match FIRST (plots, trees, animals, buildings)
       for (const e of sorted) {
-        if (ix >= e.x - 0.08 && ix <= e.x + e.sizeW + 0.08 && iy >= e.y - 0.08 && iy <= e.y + e.sizeH + 0.08) {
+        if (ix >= e.x && ix < e.x + e.sizeW && iy >= e.y && iy < e.y + e.sizeH) {
           return e;
         }
-        const foot = isoToWorld(e.x + e.sizeW / 2, e.y + e.sizeH / 2);
-        const boxW = e.type === 'building' ? e.sizeW * 36 : 34;
-        const boxH = e.type === 'building' ? 140 : e.type === 'tree' ? 102 : e.type === 'decoration' ? 88 : 62;
+      }
+      // 2) Visual sprite bounding box anchored identically to draw()
+      for (const e of sorted) {
+        if (e.type === 'plot') continue;
+        const foot = isoToWorld(e.x + (e.sizeW - 1) / 2, e.y + (e.sizeH - 1) / 2);
+        const boxW = e.type === 'building' ? e.sizeW * 38 : e.type === 'tree' ? 42 : 32;
+        const boxH = e.type === 'building' ? 136 : e.type === 'tree' ? 102 : e.type === 'decoration' ? 84 : 60;
         if (wx >= foot.x - boxW && wx <= foot.x + boxW && wy >= foot.y - boxH && wy <= foot.y + 18) {
           return e;
         }
       }
       for (const e of viewEntities) {
         if (e.type === 'decoration' && e.kind === 'path_cobble') {
-          if (ix >= e.x && ix <= e.x + 1 && iy >= e.y && iy <= e.y + 1) return e;
+          if (ix >= e.x && ix < e.x + 1 && iy >= e.y && iy < e.y + 1) return e;
         }
       }
       return null;
@@ -666,14 +711,22 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                     const dw = stageNum === 4 ? 86 : 80;
                     const dh = (cropImg.naturalHeight / cropImg.naturalWidth) * dw;
                     ctx.save();
-                    if (st.stage === 'withered') {
-                      ctx.filter = 'grayscale(0.78) sepia(0.85) brightness(0.62)';
-                    } else if (inDanger) {
-                      ctx.shadowColor = '#e62218'; ctx.shadowBlur = 10;
-                    } else if (isHovered) {
-                      ctx.filter = 'brightness(1.12)';
+                    if (inDanger) {
+                      ctx.fillStyle = 'rgba(225, 30, 20, 0.22)';
+                      ctx.beginPath();
+                      ctx.ellipse(p.x, p.y + 2, TILE_W * 0.44, TILE_H * 0.44, 0, 0, Math.PI * 2);
+                      ctx.fill();
                     }
-                    ctx.drawImage(cropImg, p.x - dw / 2 + sway * 0.4, p.y - dh + 22, dw, dh);
+                    if (st.stage === 'withered') {
+                      ctx.globalAlpha = 0.62;
+                      ctx.drawImage(cropImg, p.x - dw / 2 + sway * 0.4, p.y - dh + 22, dw, dh);
+                      ctx.fillStyle = 'rgba(92, 62, 24, 0.48)';
+                      ctx.beginPath();
+                      ctx.ellipse(p.x, p.y - 6, dw * 0.36, dh * 0.34, 0, 0, Math.PI * 2);
+                      ctx.fill();
+                    } else {
+                      ctx.drawImage(cropImg, p.x - dw / 2 + sway * 0.4, p.y - dh + 22, dw, dh);
+                    }
                     ctx.restore();
                   } else {
                     drawPlowedPlot(ctx, p.x, p.y, e.cropId, st.stage, st.progress, viewSeason, time);
@@ -703,18 +756,31 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
 
               ctx.save();
               if (inDanger && (e.type === 'obstacle' || e.type === 'animal' || e.type === 'tree')) {
-                ctx.shadowColor = '#e62218';
-                ctx.shadowBlur = 12;
-              }
-              if (isHovered) {
-                // Authentic golden-yellow Social Quantum hover outline (taverna/007.jpg & magazin/003.jpg)!
-                ctx.filter = toolMode === 'sell'
-                  ? 'drop-shadow(0 0 3px #ff3b30) drop-shadow(0 0 3px #ff3b30) brightness(1.06)'
-                  : 'drop-shadow(0 0 2.5px #ffd400) drop-shadow(0 0 2.5px #ffd400) brightness(1.08)';
+                // Zero-cost danger highlight ring on ground (no shadowBlur!)
+                ctx.fillStyle = 'rgba(225, 28, 18, 0.20)';
+                ctx.strokeStyle = 'rgba(225, 28, 18, 0.68)';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y + 8, 28, 13, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
               }
               if (e.flipped) {
                 ctx.translate(p.x, 0); ctx.scale(-1, 1); ctx.translate(-p.x, 0);
               }
+              const hoverCol = toolMode === 'sell' ? '#ff3b30' : '#ffd400';
+              const drawWithHover = (img: HTMLImageElement, dx: number, dy: number, dw: number, dh: number, keyTag: string) => {
+                if (isHovered) {
+                  const outlined = getHoveredOutlineCanvas(img, hoverCol, keyTag);
+                  if (outlined) {
+                    const padX = (4 / img.naturalWidth) * dw;
+                    const padY = (4 / img.naturalHeight) * dh;
+                    ctx.drawImage(outlined, dx - padX, dy - padY, dw + padX * 2, dh + padY * 2);
+                    return;
+                  }
+                }
+                ctx.drawImage(img, dx, dy, dw, dh);
+              };
 
               // === REAL ISOLATED VK BUILDINGS, SKINS & WOODEN SCAFFOLDING ===
               if (e.type === 'building') {
@@ -726,11 +792,12 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                     const sc = targetW / scafImg.naturalWidth;
                     const dw = scafImg.naturalWidth * sc;
                     const dh = scafImg.naturalHeight * sc;
-                    ctx.drawImage(scafImg, p.x - dw / 2, p.y - dh + (e.sizeW === 3 ? 58 : 44), dw, dh);
+                    drawWithHover(scafImg, p.x - dw / 2, p.y - dh + (e.sizeW === 3 ? 58 : 44), dw, dh, 'bldg_scaf');
                   }
                 } else {
                   const skinId = e.skinId ?? state.buildingSkins?.[e.kind];
                   const skinDef = skinId ? BUILDING_SKINS.find((s) => s.id === skinId) : undefined;
+                  const spriteKey = skinDef && getLoadedSprite(skinDef.sprite) ? skinDef.sprite : (def?.sprite ?? e.kind);
                   const origImg = (skinDef ? getLoadedSprite(skinDef.sprite) : null) ?? (def ? getLoadedSprite(def.sprite) : null);
                   if (origImg) {
                     const spec = BUILDING_DRAW_SPECS[e.kind] ?? { width: e.sizeW === 3 ? 225 : 175, footY: e.sizeW === 3 ? 58 : 46 };
@@ -738,22 +805,32 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                     const sc = targetW / Math.max(origImg.naturalWidth, origImg.naturalHeight);
                     const dw = origImg.naturalWidth * sc;
                     const dh = origImg.naturalHeight * sc;
-                    ctx.drawImage(origImg, p.x - dw / 2, p.y - dh + spec.footY, dw, dh);
+                    drawWithHover(origImg, p.x - dw / 2, p.y - dh + spec.footY, dw, dh, spriteKey);
                   }
                 }
               // === REAL HARVESTABLE FRUIT TREES ===
               } else if (e.type === 'tree') {
                 const tId = e.treeId ?? e.kind;
                 const ready = now >= (e.readyAt ?? 0);
-                const treeKey = ready || (e.harvestCount ?? 0) > 0 ? `vk/tree_${tId}_s4` : `vk/tree_${tId}_s1`;
+                // Ripe tree shows _s4 with fruit; harvested/regrowing tree shows _s3 (leafy, no fruit!)
+                const treeKey = ready
+                  ? `vk/tree_${tId}_s4`
+                  : getLoadedSprite(`vk/tree_${tId}_s3`)
+                    ? `vk/tree_${tId}_s3`
+                    : getLoadedSprite(`vk/tree_${tId}_s2`)
+                      ? `vk/tree_${tId}_s2`
+                      : `vk/tree_${tId}_s1`;
                 const treeImg = getLoadedSprite(treeKey) ?? getLoadedSprite(`vk/tree_${tId}_s4`);
                 if (treeImg) {
-                  const sway = Math.sin(time * 1.8 + e.x * 1.3) * 0.9;
-                  const targetH = (TREE_HEIGHTS[tId] ?? 108) * (treeKey.endsWith('_s1') ? 0.56 : 1.0);
+                  const targetH = (TREE_HEIGHTS[tId] ?? 108) * (treeKey.endsWith('_s1') ? 0.56 : treeKey.endsWith('_s3') ? 0.96 : 1.0);
                   const sc = targetH / treeImg.naturalHeight;
                   const dw = treeImg.naturalWidth * sc;
                   const dh = treeImg.naturalHeight * sc;
-                  ctx.drawImage(treeImg, p.x - dw / 2 + sway, p.y - dh + 22, dw, dh);
+                  ctx.fillStyle = 'rgba(20, 34, 10, 0.24)';
+                  ctx.beginPath();
+                  ctx.ellipse(p.x, p.y + 12, Math.max(18, dw * 0.26), 9, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  drawWithHover(treeImg, p.x - dw / 2, p.y - dh + 22, dw, dh, treeKey);
                 }
               // === REAL WILD FRONTIER OBSTACLES ===
               } else if (e.type === 'obstacle') {
@@ -767,36 +844,45 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                   const sc = targetH / origImg.naturalHeight;
                   const dw = origImg.naturalWidth * sc;
                   const dh = origImg.naturalHeight * sc;
-                  ctx.drawImage(origImg, p.x - dw / 2, p.y - dh + 18, dw, dh);
+                  drawWithHover(origImg, p.x - dw / 2, p.y - dh + 18, dw, dh, origKey ?? e.kind);
                 }
-              // === 4-STAGE REAL VK ANIMALS ===
+              // === 4-STAGE REAL VK ANIMALS (GROUNDED — NO LEVITATION!) ===
               } else if (e.type === 'animal') {
                 const def = ANIMAL_BY_ID[e.kind];
                 if (def) {
                   const ratio = e.stage === 'adult' ? 1 : (e.fedCount ?? 0) / Math.max(1, def.feedsToAdult);
                   const sIdx = ratio >= 1 ? 4 : ratio >= 0.6 ? 3 : ratio >= 0.25 ? 2 : 1;
+                  const aniKey = getLoadedSprite(`vk/ani_${e.kind}_s${sIdx}`) ? `vk/ani_${e.kind}_s${sIdx}` : def.sprite;
                   const aniImg = getLoadedSprite(`vk/ani_${e.kind}_s${sIdx}`) ?? getLoadedSprite(def.sprite);
                   if (aniImg) {
-                    const bob = Math.sin(time * 2.8 + e.x * 1.7 + e.y) * 1.4;
                     const baseH = ANIMAL_HEIGHTS[e.kind] ?? 54;
                     const stageMult = [0.70, 0.80, 0.90, 1.0][sIdx - 1];
                     const sc = (baseH * stageMult) / aniImg.naturalHeight;
                     const dw = aniImg.naturalWidth * sc;
                     const dh = aniImg.naturalHeight * sc;
-                    ctx.drawImage(aniImg, p.x - dw / 2, p.y - dh + 18 + bob, dw, dh);
+                    // Grounded contact shadow so feet sit firmly on the grass
+                    ctx.fillStyle = 'rgba(18, 30, 8, 0.30)';
+                    ctx.beginPath();
+                    ctx.ellipse(p.x, p.y + 12, Math.max(12, dw * 0.34), Math.max(5, dw * 0.13), 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    drawWithHover(aniImg, p.x - dw / 2, p.y - dh + 18, dw, dh, aniKey);
                   }
                 }
-              // === DISTINCT ORIGINAL PREDATORS ===
+              // === DISTINCT ORIGINAL PREDATORS (GROUNDED — NO LEVITATION!) ===
               } else if (e.type === 'predator') {
                 const pDef = PREDATOR_BY_ID[e.kind];
-                const predImg = getLoadedSprite(pDef?.sprite ?? 'pred_wolf') ?? getLoadedSprite('pred_wolf');
+                const predKey = pDef?.sprite ?? 'pred_wolf';
+                const predImg = getLoadedSprite(predKey) ?? getLoadedSprite('pred_wolf');
                 if (predImg) {
-                  const bob = Math.sin(time * 4.6 + e.x) * 2.0;
                   const targetH = PREDATOR_HEIGHTS[e.kind] ?? 62;
                   const sc = targetH / predImg.naturalHeight;
                   const dw = predImg.naturalWidth * sc;
                   const dh = predImg.naturalHeight * sc;
-                  ctx.drawImage(predImg, p.x - dw / 2, p.y - dh + 20 + bob, dw, dh);
+                  ctx.fillStyle = 'rgba(18, 30, 8, 0.32)';
+                  ctx.beginPath();
+                  ctx.ellipse(p.x, p.y + 14, Math.max(14, dw * 0.34), Math.max(6, dw * 0.14), 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  drawWithHover(predImg, p.x - dw / 2, p.y - dh + 20, dw, dh, predKey);
                 }
               // === DECORATIONS & STATUES ===
               } else if (e.type === 'decoration') {
@@ -816,7 +902,7 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
                     const sc = targetH / origImg.naturalHeight;
                     const dw = origImg.naturalWidth * sc;
                     const dh = origImg.naturalHeight * sc;
-                    ctx.drawImage(origImg, p.x - dw / 2, p.y - dh + 22, dw, dh);
+                    drawWithHover(origImg, p.x - dw / 2, p.y - dh + 22, dw, dh, def?.sprite ?? e.kind);
                   }
                 }
               }
@@ -859,7 +945,7 @@ export const IsoCanvas = React.forwardRef<IsoCanvasHandle, IsoCanvasProps>(
             draw: () => {
               const ap = isoToWorld(av.x - 0.5, av.y - 0.5);
               const moving = Math.hypot(av.tx - av.x, av.ty - av.y) > 0.08;
-              const bob = moving ? Math.abs(Math.sin(time * 14)) * 6 : Math.sin(time * 2.5) * 1.1;
+              const bob = moving ? Math.abs(Math.sin(time * 14)) * 5 : 0;
               const outfitId = state.equippedOutfit ?? (state.avatarGender === 'cowgirl' ? 'cowgirl_classic' : 'cowboy_classic');
               const outfit = AVATAR_OUTFITS.find((o) => o.id === outfitId) ?? AVATAR_OUTFITS[0];
               const avImg = getLoadedSprite(outfit.sprite) ?? getLoadedSprite('vk/avatar_cowboy_clean');
